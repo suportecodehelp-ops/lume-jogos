@@ -152,6 +152,17 @@
       </button>
     </section>
 
+    <!-- Seção: Conversas Recentes -->
+    <section id="recent-chats-section" class="mt-4 hidden">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Conversas Recentes</span>
+        <button onclick="clearAllHistory()" class="text-[10px] text-rose-400 hover:underline">Limpar tudo</button>
+      </div>
+      <div id="recent-chats-list" class="flex flex-col gap-2">
+        <!-- Injetado via JS -->
+      </div>
+    </section>
+
     <!-- Rodapé: Nome do Usuário Opcional -->
     <footer class="mt-auto pt-4 flex items-center justify-between text-xs text-slate-500">
       <div class="flex items-center gap-1.5">
@@ -328,6 +339,7 @@
     let soundEnabled = true;
     let typingTimer = null;
     let isConnected = false;
+    let currentPeerId = ''; // ID do amigo atual na conversa
 
     // Traduções completas da interface
     const i18n = {
@@ -742,9 +754,10 @@
 
       conn.on('open', () => {
         isConnected = true;
-        showChatScreen();
-        showToast(i18n[currentLang].connectedToast, '🎉');
-        playBeep('in');
+      showChatScreen();
+      loadLocalHistory(conn.peer);
+      showToast(i18n[currentLang].connectedToast, '🎉');
+      playBeep('in');
 
         // Envia handshake inicial com idioma e apelido
         conn.send({
@@ -803,6 +816,9 @@
       document.getElementById('chat-peer-lang-tag').innerText = `${flag} ${code}`;
       document.getElementById('chat-avatar').innerText = flag;
       document.getElementById('lbl-translation-pair').innerText = `${currentLang.toUpperCase()} ⇄ ${lang.toUpperCase()}`;
+      
+      // Salva o contato na lista de recentes
+      saveContact(conn.peer, name, lang);
     }
 
     function showChatScreen() {
@@ -855,6 +871,14 @@
 
       conn.send(payload);
 
+      // Salva no histórico local
+      saveMessageLocal(conn.peer, {
+        side: 'out',
+        text: text,
+        time: timeStr,
+        lang: currentLang
+      });
+
       // Renderiza na tela do remetente (no idioma dele)
       appendSentBubble(text, timeStr, currentLang);
       playBeep('out');
@@ -886,6 +910,7 @@
     }
 
     async function receiveIncomingMessage(payload) {
+      const peerId = conn ? conn.peer : null;
       const container = document.getElementById('messages-container');
       const row = document.createElement('div');
       row.className = 'flex justify-start fade-in';
@@ -942,6 +967,19 @@
       if (needsTranslation) {
         try {
           const translatedText = await translateText(payload.text, sourceLang, targetLang);
+          
+          // Salva no histórico local com a tradução
+          if (peerId) {
+            saveMessageLocal(peerId, {
+              side: 'in',
+              text: payload.text,
+              translated: translatedText,
+              time: payload.time,
+              fromLang: sourceLang,
+              senderName: payload.senderName
+            });
+          }
+
           const transElem = document.getElementById(transId);
           const metaElem = document.getElementById(metaId);
           const toggleBtn = document.getElementById(btnId);
@@ -1089,9 +1127,117 @@
     }
 
     /* =======================================================
+       PERSISTÊNCIA DE DADOS (LOCAL STORAGE)
+       ======================================================= */
+    function saveContact(id, name, lang) {
+      let contacts = JSON.parse(localStorage.getItem('nexus_contacts') || '{}');
+      contacts[id] = { name, lang, lastSeen: Date.now() };
+      localStorage.setItem('nexus_contacts', JSON.stringify(contacts));
+      renderRecentChats();
+    }
+
+    function saveMessageLocal(peerId, msgObj) {
+      let history = JSON.parse(localStorage.getItem('nexus_hist_' + peerId) || '[]');
+      history.push(msgObj);
+      // Mantém apenas as últimas 50 mensagens para não pesar o navegador
+      if (history.length > 50) history.shift();
+      localStorage.setItem('nexus_hist_' + peerId, JSON.stringify(history));
+    }
+
+    function renderRecentChats() {
+      const list = document.getElementById('recent-chats-list');
+      const section = document.getElementById('recent-chats-section');
+      const contacts = JSON.parse(localStorage.getItem('nexus_contacts') || '{}');
+      
+      const entries = Object.entries(contacts).sort((a, b) => b[1].lastSeen - a[1].lastSeen);
+      
+      if (entries.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      list.innerHTML = '';
+
+      entries.slice(0, 5).forEach(([id, info]) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl hover:bg-slate-700/60 transition-all cursor-pointer group';
+        div.onclick = () => {
+          document.getElementById('peer-id-input').value = id;
+          connectToFriend();
+        };
+
+        div.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-slate-700 flex items-center justify-center text-sm">
+              ${info.lang === 'en' ? '🇺🇸' : '🇧🇷'}
+            </div>
+            <div class="flex flex-col">
+              <span class="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">${escapeHtml(info.name)}</span>
+              <span class="text-[10px] text-slate-500 font-mono">${id}</span>
+            </div>
+          </div>
+          <span class="text-blue-500 text-lg opacity-0 group-hover:opacity-100 transition-all">➜</span>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function loadLocalHistory(peerId) {
+      const container = document.getElementById('messages-container');
+      const history = JSON.parse(localStorage.getItem('nexus_hist_' + peerId) || '[]');
+      
+      // Limpa container exceto o aviso de segurança
+      const notice = container.querySelector('.self-center');
+      container.innerHTML = '';
+      if (notice) container.appendChild(notice);
+
+      history.forEach(msg => {
+        if (msg.side === 'out') {
+          appendSentBubble(msg.text, msg.time, msg.lang);
+        } else {
+          // Recria o balão de entrada (simplificado para histórico)
+          renderIncomingFromHistory(msg);
+        }
+      });
+    }
+
+    function renderIncomingFromHistory(msg) {
+      const container = document.getElementById('messages-container');
+      const row = document.createElement('div');
+      row.className = 'flex justify-start';
+      const sourceFlag = msg.fromLang === 'pt' ? '🇧🇷' : '🇺🇸';
+      const targetFlag = currentLang === 'pt' ? '🇧🇷' : '🇺🇸';
+      const needsTrans = msg.translated && msg.fromLang !== currentLang;
+
+      row.innerHTML = `
+        <div class="max-w-[85%] sm:max-w-[75%] bubble-in text-slate-100 p-3.5 shadow-md flex flex-col gap-1.5 rounded-2xl">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pb-0.5 border-b border-slate-700/40">
+            <span class="font-bold text-blue-400 flex items-center gap-1">${sourceFlag} ${escapeHtml(msg.senderName)}</span>
+            <span class="text-[10px] text-slate-500">${msg.time}</span>
+          </div>
+          <p class="text-sm leading-relaxed break-words">${needsTrans ? escapeHtml(msg.translated) : escapeHtml(msg.text)}</p>
+          ${needsTrans ? `<div class="text-[9px] text-emerald-500/80">✨ Tradução salva</div>` : ''}
+        </div>
+      `;
+      container.appendChild(row);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function clearAllHistory() {
+      if (confirm(currentLang === 'pt' ? 'Limpar todas as conversas recentes?' : 'Clear all recent chats?')) {
+        const contacts = JSON.parse(localStorage.getItem('nexus_contacts') || '{}');
+        Object.keys(contacts).forEach(id => localStorage.removeItem('nexus_hist_' + id));
+        localStorage.removeItem('nexus_contacts');
+        renderRecentChats();
+      }
+    }
+
+    /* =======================================================
        INICIALIZAÇÃO DO APP NO CARREGAMENTO
        ======================================================= */
     window.addEventListener('DOMContentLoaded', () => {
+      renderRecentChats();
       // Carrega nickname salvo se houver
       try {
         const savedNick = localStorage.getItem('nexus_nickname');
