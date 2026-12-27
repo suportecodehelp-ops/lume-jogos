@@ -562,7 +562,7 @@
         if (conn) conn.close();
         conn = peer.connect(id, { reliable: true });
         setupConnectionEvents();
-      } else {
+      } else if (conn && conn.open) {
         // Se já está conectado, avisa que lemos as mensagens
         conn.send({ type: 'read_receipt', peer: myPeerId });
       }
@@ -689,7 +689,7 @@
           <div class="px-1 pt-1">${body}</div>
           <div class="flex items-center justify-end gap-1 text-[9px] text-[#8696a0] px-1 mt-0.5">
             <span>${timeStr}</span>
-            <span class="status-check text-blue-400">✓✓</span>
+            <span class="status-check">✓</span>
           </div>
         </div>
       `;
@@ -986,7 +986,10 @@
 
     function markMessagesAsRead() {
       const checks = document.querySelectorAll('.status-check');
-      checks.forEach(c => c.classList.add('text-blue-400'));
+      checks.forEach(c => {
+        c.innerText = '✓✓';
+        c.className = 'status-check text-blue-400';
+      });
     }
 
     function loadLocalHistory(peerId) {
@@ -1012,7 +1015,7 @@
                         <div class="flex items-center justify-end gap-1.5 text-[10px] text-blue-200/80 pt-0.5">
                             <span>${flag}</span>
                             <span>${msg.time}</span>
-                            <span>✓✓</span>
+                            <span class="status-check">✓</span>
                         </div>
                     </div>
                 </div>`;
