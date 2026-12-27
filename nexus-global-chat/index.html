@@ -111,7 +111,7 @@
           class="bg-transparent border-b border-slate-700 px-1 py-0.5 text-xs text-slate-300 w-24 outline-none focus:border-blue-500"
         >
       </div>
-      <span class="text-[11px] text-slate-500 font-mono">P2P Seguro • WebRTC</span>
+      <span id="lbl-p2p-footer" class="text-[11px] text-slate-500 font-mono">P2P Seguro • WebRTC</span>
     </footer>
   </main>
 
@@ -136,7 +136,7 @@
 
     <!-- Área de Mensagens -->
     <div id="messages-container" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2 custom-scroll chat-bg">
-      <div class="self-center my-2 bg-[#182229] text-[#8696a0] text-[11px] px-3 py-1 rounded-lg shadow-sm">
+      <div id="lbl-chat-enc-notice" class="self-center my-2 bg-[#182229] text-[#8696a0] text-[11px] px-3 py-1 rounded-lg shadow-sm">
         🔒 Mensagens protegidas com P2P
       </div>
     </div>
@@ -226,76 +226,40 @@
     // Traduções completas da interface
     const i18n = {
       pt: {
-        subtitle: "Bate-papo com Tradução em Tempo Real",
-        infoBanner: "Você pode conversar em Português com quem fala Inglês. Suas mensagens serão traduzidas automaticamente na tela do outro usuário, e as dele chegarão traduzidas para você!",
-        yourIdTitle: "Seu ID de Conexão",
-        statusConnecting: "Conectando à rede...",
-        statusReady: "Pronto para Conectar",
-        btnCopy: "Copiar",
-        btnInvite: "Copiar Link de Convite",
-        btnQr: "Ver QR Code",
-        orLabel: "Ou Conecte-se",
-        friendIdLabel: "ID ou Link do seu Amigo",
-        friendIdPlaceholder: "Cole o ID do seu amigo aqui...",
-        btnConnect: "Iniciar Conversa",
-        btnConnecting: "Conectando...",
+        myIdText: "Meu ID:",
         yourNameLabel: "Seu apelido:",
-        chatInputPlaceholder: "Digite sua mensagem em português...",
-        autoTranslateNotice: "Tradução automática ativada:",
-        originalTapHint: "Toque na mensagem para ver o original",
-        encNotice: "Chat P2P seguro iniciado. As mensagens são traduzidas em tempo real.",
-        typingText: "está digitando...",
+        p2pFooter: "P2P Seguro • WebRTC",
+        p2pNotice: "🔒 Mensagens protegidas com P2P",
+        emptyChats: "Nenhuma conversa ainda.<br>Clique no \"+\" para começar.",
+        chatInputPlaceholder: "Mensagem",
         qrTitle: "QR Code de Conexão",
         qrDesc: "Aponte a câmera do celular para entrar nesta conversa diretamente.",
-        btnClose: "Fechar",
-        copiedToast: "Copiado para a área de transferência!",
-        inviteCopiedToast: "Link de convite copiado! Envie para o seu amigo.",
-        connectedToast: "Conectado com sucesso!",
-        disconnectedAlert: "A conexão foi encerrada pelo outro participante.",
-        connError: "Não foi possível conectar a esse ID. Verifique se o amigo está online.",
-        emptyMsgError: "Digite uma mensagem antes de enviar.",
-        originalTag: "Original:",
-        translatedTag: "Traduzido:",
+        typingText: "está digitando...",
+        translatingStatus: "Traduzindo...",
         showOriginalBtn: "Ver original",
         showTranslatedBtn: "Ver tradução",
-        translatingStatus: "Traduzindo...",
-        leaveBtn: "Sair"
+        connectedToast: "Conectado!",
+        disconnectedAlert: "A conexão foi encerrada.",
+        copiedToast: "ID Copiado!",
+        inviteCopiedToast: "Link de convite copiado!"
       },
       en: {
-        subtitle: "Real-Time Auto-Translating Chat",
-        infoBanner: "You can chat in English with someone who speaks Portuguese. Your messages will be automatically translated to Portuguese for them, and theirs will arrive in English for you!",
-        yourIdTitle: "Your Connection ID",
-        statusConnecting: "Connecting to network...",
-        statusReady: "Ready to Connect",
-        btnCopy: "Copy",
-        btnInvite: "Copy Invite Link",
-        btnQr: "View QR Code",
-        orLabel: "Or Connect",
-        friendIdLabel: "Friend's ID or Link",
-        friendIdPlaceholder: "Paste your friend's ID here...",
-        btnConnect: "Start Chat",
-        btnConnecting: "Connecting...",
+        myIdText: "My ID:",
         yourNameLabel: "Your nickname:",
-        chatInputPlaceholder: "Type your message in English...",
-        autoTranslateNotice: "Real-time translation active:",
-        originalTapHint: "Tap message to view original text",
-        encNotice: "Secure P2P chat started. Messages are translated automatically.",
-        typingText: "is typing...",
+        p2pFooter: "Secure P2P • WebRTC",
+        p2pNotice: "🔒 P2P Protected Messages",
+        emptyChats: "No conversations yet.<br>Click \"+\" to start.",
+        chatInputPlaceholder: "Message",
         qrTitle: "Connection QR Code",
         qrDesc: "Scan with another phone's camera to join this conversation instantly.",
-        btnClose: "Close",
-        copiedToast: "Copied to clipboard!",
-        inviteCopiedToast: "Invite link copied! Send it to your friend.",
-        connectedToast: "Connected successfully!",
-        disconnectedAlert: "Connection closed by the peer.",
-        connError: "Could not connect to that ID. Make sure your friend is online.",
-        emptyMsgError: "Please type a message first.",
-        originalTag: "Original:",
-        translatedTag: "Translated:",
+        typingText: "is typing...",
+        translatingStatus: "Translating...",
         showOriginalBtn: "View original",
         showTranslatedBtn: "View translation",
-        translatingStatus: "Translating...",
-        leaveBtn: "Leave"
+        connectedToast: "Connected!",
+        disconnectedAlert: "Connection closed.",
+        copiedToast: "ID Copied!",
+        inviteCopiedToast: "Invite link copied!"
       }
     };
 
@@ -353,40 +317,31 @@
     function switchLanguage(lang) {
       currentLang = lang;
       const t = i18n[lang];
-
       document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en-US';
 
-      // Atualiza botões
       const btnText = lang === 'pt' ? 'PT' : 'EN';
-      const mainBtn = document.getElementById('main-lang-toggle');
-      if (mainBtn) mainBtn.innerText = btnText;
-      
-      const chatBtn = document.getElementById('chat-lang-toggle');
-      if (chatBtn) chatBtn.innerText = btnText;
+      if (document.getElementById('main-lang-toggle')) document.getElementById('main-lang-toggle').innerText = btnText;
+      if (document.getElementById('chat-lang-toggle')) document.getElementById('chat-lang-toggle').innerText = btnText;
 
-      // Atualiza textos da UI se existirem (para evitar erros)
       const updates = {
         'chat-input': { attr: 'placeholder', val: t.chatInputPlaceholder },
-        'lbl-your-name': t.yourNameLabel,
-        'lbl-qr-title': t.qrTitle,
-        'lbl-qr-desc': t.qrDesc
+        'lbl-your-name': { val: t.yourNameLabel },
+        'lbl-qr-title': { val: t.qrTitle },
+        'lbl-qr-desc': { val: t.qrDesc },
+        'lbl-my-id-text': { val: t.myIdText },
+        'lbl-p2p-footer': { val: t.p2pFooter },
+        'lbl-chat-enc-notice': { val: t.p2pNotice }
       };
 
       for (let id in updates) {
         let el = document.getElementById(id);
-        if (el) el[updates[id].attr || 'innerText'] = updates[id].val;
+        if (el) el[updates[id].attr || 'innerHTML'] = updates[id].val;
       }
 
-      // Salva preferência local
+      renderRecentChats();
       try { localStorage.setItem('nexus_lang', lang); } catch (e) {}
-
-      // Se já houver conexão ativa, avisa o outro par sobre o idioma escolhido
       if (conn && conn.open) {
-        conn.send({
-          type: 'lang_update',
-          lang: currentLang,
-          name: getNickname()
-        });
+        conn.send({ type: 'lang_update', lang: currentLang, name: getNickname() });
       }
     }
 
@@ -982,11 +937,12 @@
 
     function renderRecentChats() {
       const list = document.getElementById('recent-chats-list');
+      if (!list) return;
       const contacts = JSON.parse(localStorage.getItem('nexus_contacts') || '{}');
       const entries = Object.entries(contacts).sort((a, b) => b[1].lastSeen - a[1].lastSeen);
       list.innerHTML = '';
       if (entries.length === 0) {
-        list.innerHTML = `<div class="p-10 text-center text-[#8696a0] text-sm">Nenhuma conversa ainda.<br>Clique no "+" para começar.</div>`;
+        list.innerHTML = `<div class="p-10 text-center text-[#8696a0] text-sm">${i18n[currentLang].emptyChats}</div>`;
         return;
       }
       entries.forEach(([id, info]) => {
