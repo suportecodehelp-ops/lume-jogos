@@ -648,10 +648,21 @@
        INICIALIZAÇÃO DO PEERJS (WEBRTC P2P GLOBAL)
        ======================================================= */
     function initPeer() {
-      // Gera ID curto amigável ou reutiliza
-      const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const customPrefix = 'NX-';
-      const desiredId = customPrefix + randomPart;
+      // Reutiliza ID fixo salvo localmente ou cria um persistente
+      let savedId = '';
+      try {
+        savedId = localStorage.getItem('nexus_my_peer_id') || '';
+      } catch (e) {}
+
+      if (!savedId) {
+        const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
+        savedId = 'NX-' + randomPart;
+        try {
+          localStorage.setItem('nexus_my_peer_id', savedId);
+        } catch (e) {}
+      }
+
+      const desiredId = savedId;
 
       try {
         peer = new Peer(desiredId, {
@@ -670,14 +681,17 @@
 
       peer.on('open', (id) => {
         myPeerId = id;
+        try {
+          localStorage.setItem('nexus_my_peer_id', id);
+        } catch (e) {}
         document.getElementById('my-peer-id-display').innerText = id;
         const t = i18n[currentLang];
         document.getElementById('status-badge-text').innerText = t.statusReady;
         
-        // Gera imagem do QR Code
-        updateQrCode(id);
+        const splash = document.getElementById('splash');
+        if (splash) splash.remove(); // Remove do DOM para parar animações
 
-        // Verifica se há ID na URL para auto-conexão (?peer=XYZ ou #peer=XYZ)
+        updateQrCode(id);
         checkUrlForPeerId();
       });
 
@@ -1063,12 +1077,15 @@
     }
 
     function copyMyId() {
-      if (!myPeerId) return;
-      navigator.clipboard.writeText(myPeerId).then(() => {
-        showToast(i18n[currentLang].copiedToast, '📋');
-      }).catch(() => {
-        prompt('Copie seu ID manualmente:', myPeerId);
-      });
+        const id = myPeerId;
+        if (!id) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(id).then(() => {
+                showToast(i18n[currentLang].copiedToast, '📋');
+            }).catch(() => prompt("Copie seu ID:", id));
+        } else {
+            prompt("Copie seu ID:", id);
+        }
     }
 
     function copyInviteLink() {
@@ -1184,22 +1201,49 @@
     }
 
     function loadLocalHistory(peerId) {
-      const container = document.getElementById('messages-container');
-      const history = JSON.parse(localStorage.getItem('nexus_hist_' + peerId) || '[]');
-      
-      // Limpa container exceto o aviso de segurança
-      const notice = container.querySelector('.self-center');
-      container.innerHTML = '';
-      if (notice) container.appendChild(notice);
+        const container = document.getElementById('messages-container');
+        const history = JSON.parse(localStorage.getItem('nexus_hist_' + peerId) || '[]');
+        
+        const notice = container.querySelector('.self-center');
+        let html = '';
+        if (notice) html = notice.outerHTML;
 
-      history.forEach(msg => {
-        if (msg.side === 'out') {
-          appendSentBubble(msg.text, msg.time, msg.lang);
-        } else {
-          // Recria o balão de entrada (simplificado para histórico)
-          renderIncomingFromHistory(msg);
+        for (let i = 0; i < history.length; i++) {
+            const msg = history[i];
+            const sourceFlag = msg.fromLang === 'pt' ? '🇧🇷' : '🇺🇸';
+            const needsTrans = msg.translated && msg.fromLang !== currentLang;
+            
+            if (msg.side === 'out') {
+                const flag = msg.lang === 'pt' ? '🇧🇷' : '🇺🇸';
+                const body = msg.type === 'image' ? `<img src="${msg.text}" loading="lazy" class="rounded-md max-w-full block shadow-sm">` : `<p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>`;
+                html += `
+                <div class="flex justify-end fade-in">
+                    <div class="max-w-[85%] sm:max-w-[75%] bubble-out text-white p-3.5 shadow-md flex flex-col gap-1 rounded-2xl">
+                        ${body}
+                        <div class="flex items-center justify-end gap-1.5 text-[10px] text-blue-200/80 pt-0.5">
+                            <span>${flag}</span>
+                            <span>${msg.time}</span>
+                            <span>✓✓</span>
+                        </div>
+                    </div>
+                </div>`;
+            } else {
+                const body = msg.type === 'image' ? `<img src="${msg.text}" loading="lazy" class="rounded-md max-w-full block shadow-sm">` : `<p class="text-sm leading-relaxed break-words">${needsTrans ? escapeHtml(msg.translated) : escapeHtml(msg.text)}</p>`;
+                html += `
+                <div class="flex justify-start">
+                    <div class="max-w-[85%] sm:max-w-[75%] bubble-in text-slate-100 p-3.5 shadow-md flex flex-col gap-1.5 rounded-2xl">
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 pb-0.5 border-b border-slate-700/40">
+                            <span class="font-bold text-blue-400 flex items-center gap-1">${sourceFlag} ${escapeHtml(msg.senderName)}</span>
+                            <span class="text-[10px] text-slate-500">${msg.time}</span>
+                        </div>
+                        ${body}
+                        ${needsTrans ? `<div class="text-[9px] text-emerald-500/80">✨ Tradução salva</div>` : ''}
+                    </div>
+                </div>`;
+            }
         }
-      });
+        container.innerHTML = html;
+        container.scrollTop = container.scrollHeight;
     }
 
     function renderIncomingFromHistory(msg) {
