@@ -75,6 +75,7 @@
       <div class="flex items-center justify-between">
         <h1 class="text-[#e9edef] text-xl font-semibold">Nexus Chat</h1>
         <div class="flex items-center gap-4 text-[#aebac1]">
+          <button onclick="toggleCurrentLanguage()" id="main-lang-toggle" class="text-xs border border-[#8696a0] px-1.5 py-0.5 rounded">PT</button>
           <button onclick="toggleQrModal(true)" title="Meu QR">QR</button>
           <button onclick="copyMyId()" title="Copiar meu ID">ID</button>
           <button id="btn-add-contact" onclick="promptAddContact()" class="text-xl">+</button>
@@ -353,45 +354,27 @@
       currentLang = lang;
       const t = i18n[lang];
 
-      // Atualiza botões do seletor
-      const btnPt = document.getElementById('btn-lang-pt');
-      const btnEn = document.getElementById('btn-lang-en');
-      if (lang === 'pt') {
-        btnPt.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
-        btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
-        document.documentElement.lang = 'pt-BR';
-      } else {
-        btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
-        btnPt.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
-        document.documentElement.lang = 'en-US';
-      }
+      document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en-US';
 
-      // Atualiza textos da UI
-      document.getElementById('lbl-subtitle').innerText = t.subtitle;
-      document.getElementById('lbl-info-banner').innerText = t.infoBanner;
-      document.getElementById('lbl-your-id-title').innerText = t.yourIdTitle;
-      document.getElementById('lbl-btn-copy').innerText = t.btnCopy;
-      document.getElementById('lbl-btn-invite').innerText = t.btnInvite;
-      document.getElementById('lbl-btn-qr').innerText = t.btnQr;
-      document.getElementById('lbl-or').innerText = t.orLabel;
-      document.getElementById('lbl-friend-id').innerText = t.friendIdLabel;
-      document.getElementById('peer-id-input').placeholder = t.friendIdPlaceholder;
-      document.getElementById('lbl-btn-connect').innerText = t.btnConnect;
-      document.getElementById('lbl-your-name').innerText = t.yourNameLabel;
-      document.getElementById('chat-input').placeholder = t.chatInputPlaceholder;
-      document.getElementById('lbl-auto-translate-notice').innerText = t.autoTranslateNotice;
-      document.getElementById('lbl-original-tap-hint').innerText = t.originalTapHint;
-      document.getElementById('lbl-enc-notice').innerText = t.encNotice;
-      document.getElementById('lbl-qr-title').innerText = t.qrTitle;
-      document.getElementById('lbl-qr-desc').innerText = t.qrDesc;
-      document.getElementById('lbl-btn-leave').innerText = t.leaveBtn;
+      // Atualiza botões
+      const btnText = lang === 'pt' ? 'PT' : 'EN';
+      const mainBtn = document.getElementById('main-lang-toggle');
+      if (mainBtn) mainBtn.innerText = btnText;
+      
+      const chatBtn = document.getElementById('chat-lang-toggle');
+      if (chatBtn) chatBtn.innerText = btnText;
 
-      // Seletor rápido no chat
-      document.getElementById('chat-lang-flag').innerText = lang === 'pt' ? '🇧🇷' : '🇺🇸';
-      document.getElementById('chat-lang-code').innerText = lang.toUpperCase();
+      // Atualiza textos da UI se existirem (para evitar erros)
+      const updates = {
+        'chat-input': { attr: 'placeholder', val: t.chatInputPlaceholder },
+        'lbl-your-name': t.yourNameLabel,
+        'lbl-qr-title': t.qrTitle,
+        'lbl-qr-desc': t.qrDesc
+      };
 
-      if (peer && peer.open) {
-        document.getElementById('status-badge-text').innerText = t.statusReady;
+      for (let id in updates) {
+        let el = document.getElementById(id);
+        if (el) el[updates[id].attr || 'innerText'] = updates[id].val;
       }
 
       // Salva preferência local
@@ -555,13 +538,9 @@
         try {
           localStorage.setItem('nexus_my_peer_id', id);
         } catch (e) {}
-        document.getElementById('my-peer-id-display').innerText = id;
-        const t = i18n[currentLang];
-        document.getElementById('status-badge-text').innerText = t.statusReady;
+        const display = document.getElementById('my-peer-id-display');
+        if (display) display.innerText = id;
         
-        const splash = document.getElementById('splash');
-        if (splash) splash.remove(); // Remove do DOM para parar animações
-
         updateQrCode(id);
         checkUrlForPeerId();
       });
@@ -600,8 +579,8 @@
       } catch (e) {}
 
       if (targetId && targetId !== myPeerId) {
-        document.getElementById('peer-id-input').value = targetId;
         showToast(currentLang === 'pt' ? 'ID do amigo detectado pelo link!' : 'Friend ID found in link!', '🔗');
+        openChatWith(targetId);
       }
     }
 
@@ -694,15 +673,17 @@
     }
 
     function updateRemoteHeader(name, lang) {
-      document.getElementById('chat-peer-name').innerText = name;
-      const flag = lang === 'en' ? '🇺🇸' : '🇧🇷';
-      const code = lang.toUpperCase();
-      document.getElementById('chat-peer-lang-tag').innerText = `${flag} ${code}`;
-      document.getElementById('chat-avatar').innerText = flag;
-      document.getElementById('lbl-translation-pair').innerText = `${currentLang.toUpperCase()} ⇄ ${lang.toUpperCase()}`;
+      const nameEl = document.getElementById('chat-peer-name');
+      if (nameEl) nameEl.innerText = name;
       
+      const flag = lang === 'en' ? '🇺🇸' : '🇧🇷';
+      const avatarEl = document.getElementById('chat-avatar');
+      if (avatarEl) avatarEl.innerText = flag;
+
       // Salva o contato na lista de recentes
-      saveContact(conn.peer, name, lang);
+      if (conn && conn.peer) {
+        saveContact(conn.peer, name, lang);
+      }
     }
 
     function showChatScreen() {
