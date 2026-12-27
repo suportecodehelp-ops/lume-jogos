@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Nexus Global Chat - Tradução em Tempo Real</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #090d16;
+      background-image: 
+        radial-gradient(at 15% 15%, rgba(37, 99, 235, 0.12) 0px, transparent 50%),
+        radial-gradient(at 85% 85%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
+      color: #f1f5f9;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.6);
+      border-radius: 9999px;
+    }
+    .pulse-dot {
+      animation: pulseGreen 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulseGreen {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+    .bubble-in {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-top-left-radius: 4px;
+    }
+    .bubble-out {
+      background: #2563eb;
+      border-top-right-radius: 4px;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- ================= TELA 1: SETUP E CONEXÃO ================= -->
+  <main id="setup-view" class="w-full max-w-md h-[96vh] max-h-[720px] bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col p-5 sm:p-6 overflow-y-auto custom-scroll relative">
+    
+    <!-- Topo: Seletor de Idioma -->
+    <header class="flex items-center justify-between pb-4 border-b border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold text-lg">
+          🌐
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight text-white">Nexus Global</h1>
+          <p id="lbl-subtitle" class="text-xs text-slate-400">Bate-papo com Tradução em Tempo Real</p>
+        </div>
+      </div>
+
+      <!-- Alternador de Idioma Principal -->
+      <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/60" role="group" aria-label="Idioma / Language">
+        <button id="btn-lang-pt" onclick="switchLanguage('pt')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm">
+          <span>🇧🇷</span> <span>PT</span>
+        </button>
+        <button id="btn-lang-en" onclick="switchLanguage('en')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+          <span>🇺🇸</span> <span>EN</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Explicativo Rápido de como a tradução funciona -->
+    <section class="mt-4 p-3.5 rounded-2xl bg-blue-950/30 border border-blue-800/30 text-xs text-blue-200/90 leading-relaxed flex items-start gap-3">
+      <span class="text-xl leading-none">⚡</span>
+      <p id="lbl-info-banner">
+        Você pode conversar em Português com quem fala Inglês. Suas mensagens serão traduzidas automaticamente na tela do outro usuário, e as dele chegarão traduzidas para você!
+      </p>
+    </section>
+
+    <!-- Card: Seu ID e Convite -->
+    <section class="mt-4 bg-slate-800/40 border border-slate-800 p-4 rounded-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="lbl-your-id-title" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Seu ID de Conexão</span>
+        <span id="status-badge" class="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-800/50">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+          <span id="status-badge-text">Conectando à rede...</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex-1 bg-slate-950/80 border border-slate-800 px-3 py-2.5 rounded-xl font-mono text-sm text-blue-400 select-all truncate" id="my-peer-id-display">
+          Gerando ID...
+        </div>
+        <button id="btn-copy-id" onclick="copyMyId()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <span>📋</span> <span id="lbl-btn-copy">Copiar</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-copy-link" onclick="copyInviteLink()" class="py-2.5 px-3 bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 rounded-xl text-xs font-medium text-blue-300 transition-all flex items-center justify-center gap-1.5">
+          <span>🔗</span> <span id="lbl-btn-invite">Copiar Link de Convite</span>
+        </button>
+        <button id="btn-show-qr" onclick="toggleQrModal(true)" class="py-2.5 px-3 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-medium text-slate-300 transition-all flex items-center justify-center gap-1.5">
+          <span>📱</span> <span id="lbl-btn-qr">Ver QR Code</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Divisória -->
+    <div class="relative my-4 flex items-center justify-center">
+      <div class="w-full border-t border-slate-800"></div>
+      <span id="lbl-or" class="absolute bg-slate-900 px-3 text-xs text-slate-500 uppercase tracking-widest font-medium">Ou Conecte-se</span>
+    </div>
+
+    <!-- Card: Conectar ao Amigo -->
+    <section class="bg-slate-800/40 border border-slate-800 p-4 rounded-2xl flex flex-col gap-3">
+      <label for="peer-id-input" id="lbl-friend-id" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+        ID ou Link do seu Amigo
+      </label>
+      <input 
+        type="text" 
+        id="peer-id-input" 
+        placeholder="Cole o ID do seu amigo aqui..." 
+        autocomplete="off"
+        spellcheck="false"
+        class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm text-white placeholder-slate-500 outline-none transition-all"
+      >
+      <button 
+        id="btn-connect" 
+        onclick="connectToFriend()" 
+        class="w-full py-3.5 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
+      >
+        <span>💬</span> <span id="lbl-btn-connect">Iniciar Conversa</span>
+      </button>
+    </section>
+
+    <!-- Rodapé: Nome do Usuário Opcional -->
+    <footer class="mt-auto pt-4 flex items-center justify-between text-xs text-slate-500">
+      <div class="flex items-center gap-1.5">
+        <span id="lbl-your-name">Seu apelido:</span>
+        <input 
+          type="text" 
+          id="user-nickname" 
+          maxlength="15" 
+          value="Usuário" 
+          onchange="saveNickname()"
+          class="bg-transparent border-b border-slate-700 px-1 py-0.5 text-xs text-slate-300 w-24 outline-none focus:border-blue-500"
+        >
+      </div>
+      <span class="text-[11px] text-slate-500 font-mono">P2P Seguro • WebRTC</span>
+    </footer>
+  </main>
+
+  <!-- ================= TELA 2: SALA DE CHAT ================= -->
+  <main id="chat-view" class="hidden w-full max-w-2xl h-[96vh] max-h-[820px] bg-slate-900/95 border border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden relative">
+    
+    <!-- Cabeçalho do Chat -->
+    <header class="p-3.5 sm:p-4 bg-slate-800/80 border-b border-slate-800 flex items-center justify-between backdrop-blur-sm z-10">
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <div id="chat-avatar" class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
+            💬
+          </div>
+          <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-slate-900"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="chat-peer-name" class="font-bold text-sm sm:text-base text-white leading-tight">Amigo Conectado</h2>
+            <span id="chat-peer-lang-tag" class="text-[10px] px-1.5 py-0.2 bg-slate-700/80 text-slate-300 rounded font-medium">🇺🇸 EN</span>
+          </div>
+          <p id="chat-peer-status" class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span> Conexão Ativa
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles Superiores: Troca de Idioma e Sair -->
+      <div class="flex items-center gap-2">
+        <!-- Idioma Atual do Chat -->
+        <button 
+          id="chat-lang-toggle" 
+          onclick="toggleCurrentLanguage()" 
+          title="Alternar idioma / Switch language"
+          class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 transition-all flex items-center gap-1.5"
+        >
+          <span id="chat-lang-flag">🇧🇷</span>
+          <span id="chat-lang-code" class="text-[11px]">PT</span>
+        </button>
+
+        <!-- Botão Mute Som -->
+        <button 
+          id="btn-sound-toggle" 
+          onclick="toggleSound()" 
+          title="Ativar/Desativar sons"
+          class="p-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs text-slate-300 transition-all"
+        >
+          <span id="sound-icon">🔔</span>
+        </button>
+
+        <!-- Desconectar -->
+        <button 
+          onclick="disconnectAndReset()" 
+          class="p-2 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/40 rounded-xl text-xs text-rose-300 transition-all font-medium flex items-center gap-1"
+          title="Desconectar / Disconnect"
+        >
+          <span>✕</span>
+          <span id="lbl-btn-leave" class="hidden sm:inline">Sair</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de Notificação de Tradução Ativa -->
+    <div class="bg-blue-950/40 border-b border-blue-900/30 px-4 py-1.5 flex items-center justify-between text-[11px] text-blue-300/80">
+      <span class="flex items-center gap-1.5">
+        <span>🔄</span> <span id="lbl-auto-translate-notice">Tradução automática ativada:</span>
+        <strong id="lbl-translation-pair" class="text-blue-200">PT ⇄ EN</strong>
+      </span>
+      <span class="text-[10px] opacity-75" id="lbl-original-tap-hint">Toque na mensagem para ver original</span>
+    </div>
+
+    <!-- Área de Mensagens (Scroll) -->
+    <div id="messages-container" class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-3 custom-scroll">
+      <!-- Mensagem Inicial de Boas-vindas do Sistema -->
+      <div class="self-center my-2 max-w-[90%] bg-slate-800/60 border border-slate-800 px-3 py-1.5 rounded-full text-center text-xs text-slate-400">
+        🔒 <span id="lbl-enc-notice">Chat P2P seguro iniciado. As mensagens são traduzidas em tempo real.</span>
+      </div>
+    </div>
+
+    <!-- Indicador de Digitando -->
+    <div id="typing-indicator" class="hidden px-4 py-1 text-xs text-slate-400 italic flex items-center gap-1.5 bg-slate-900/80">
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce"></span>
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.2s]"></span>
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.4s]"></span>
+      <span id="lbl-typing-text" class="ml-1">O outro participante está digitando...</span>
+    </div>
+
+    <!-- Barra Rápida de Emojis -->
+    <div class="px-3 py-1.5 bg-slate-900/90 border-t border-slate-800/60 flex items-center gap-2 overflow-x-auto custom-scroll text-sm">
+      <span class="text-[10px] text-slate-500 uppercase font-semibold pl-1 select-none">Emojis:</span>
+      <button onclick="insertEmoji('👍')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">👍</button>
+      <button onclick="insertEmoji('❤️')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">❤️</button>
+      <button onclick="insertEmoji('😂')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">😂</button>
+      <button onclick="insertEmoji('👏')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">👏</button>
+      <button onclick="insertEmoji('👋')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">👋</button>
+      <button onclick="insertEmoji('🔥')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">🔥</button>
+      <button onclick="insertEmoji('✨')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">✨</button>
+      <button onclick="insertEmoji('🇧🇷')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">🇧🇷</button>
+      <button onclick="insertEmoji('🇺🇸')" class="hover:bg-slate-800 px-2 py-0.5 rounded-lg transition-transform active:scale-90">🇺🇸</button>
+    </div>
+
+    <!-- Rodapé: Envio de Mensagens -->
+    <footer class="p-3 sm:p-4 bg-slate-800/90 border-t border-slate-800 flex items-center gap-2 backdrop-blur-md">
+      <div class="flex-1 relative">
+        <input 
+          type="text" 
+          id="chat-input" 
+          placeholder="Digite sua mensagem em português..." 
+          autocomplete="off"
+          class="w-full pl-4 pr-10 py-3 bg-slate-950 border border-slate-700/80 rounded-2xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+        >
+      </div>
+
+      <button 
+        id="btn-send-msg" 
+        onclick="sendMessage()" 
+        class="w-12 h-12 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-600/30 transition-all flex-shrink-0"
+        title="Enviar / Send"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+        </svg>
+      </button>
+    </footer>
+  </main>
+
+  <!-- ================= MODAL DE QR CODE ================= -->
+  <div id="modal-qr" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl max-w-sm w-full flex flex-col items-center gap-4 text-center shadow-2xl">
+      <div class="flex items-center justify-between w-full">
+        <h3 id="lbl-qr-title" class="font-bold text-white text-base">QR Code para Conexão</h3>
+        <button onclick="toggleQrModal(false)" class="text-slate-400 hover:text-white p-1 text-lg">✕</button>
+      </div>
+      <p id="lbl-qr-desc" class="text-xs text-slate-400">
+        Aponte a câmera de outro celular para entrar nesta conversa instantaneamente.
+      </p>
+      <div class="p-3 bg-white rounded-2xl shadow-inner flex items-center justify-center">
+        <img id="qr-img" src="" alt="QR Code" class="w-48 h-48 block">
+      </div>
+      <button onclick="toggleQrModal(false)" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= TOAST DE NOTIFICAÇÃO ================= -->
+  <div id="toast" class="fixed bottom-6 z-50 left-1/2 -translate-x-1/2 bg-slate-800 border border-slate-700 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+    <span id="toast-icon">✅</span>
+    <span id="toast-text">Notificação</span>
+  </div>
+
+  <script>
+    /* =======================================================
+       ESTADO DA APLICAÇÃO E DICIONÁRIO I18N
+       ======================================================= */
+    let peer = null;
+    let conn = null;
+    let myPeerId = '';
+    let currentLang = 'pt'; // 'pt' (Brasil) ou 'en' (USA)
+    let peerLang = 'en';    // idioma do participante remoto
+    let soundEnabled = true;
+    let typingTimer = null;
+    let isConnected = false;
+
+    // Traduções completas da interface
+    const i18n = {
+      pt: {
+        subtitle: "Bate-papo com Tradução em Tempo Real",
+        infoBanner: "Você pode conversar em Português com quem fala Inglês. Suas mensagens serão traduzidas automaticamente na tela do outro usuário, e as dele chegarão traduzidas para você!",
+        yourIdTitle: "Seu ID de Conexão",
+        statusConnecting: "Conectando à rede...",
+        statusReady: "Pronto para Conectar",
+        btnCopy: "Copiar",
+        btnInvite: "Copiar Link de Convite",
+        btnQr: "Ver QR Code",
+        orLabel: "Ou Conecte-se",
+        friendIdLabel: "ID ou Link do seu Amigo",
+        friendIdPlaceholder: "Cole o ID do seu amigo aqui...",
+        btnConnect: "Iniciar Conversa",
+        btnConnecting: "Conectando...",
+        yourNameLabel: "Seu apelido:",
+        chatInputPlaceholder: "Digite sua mensagem em português...",
+        autoTranslateNotice: "Tradução automática ativada:",
+        originalTapHint: "Toque na mensagem para ver o original",
+        encNotice: "Chat P2P seguro iniciado. As mensagens são traduzidas em tempo real.",
+        typingText: "está digitando...",
+        qrTitle: "QR Code de Conexão",
+        qrDesc: "Aponte a câmera do celular para entrar nesta conversa diretamente.",
+        btnClose: "Fechar",
+        copiedToast: "Copiado para a área de transferência!",
+        inviteCopiedToast: "Link de convite copiado! Envie para o seu amigo.",
+        connectedToast: "Conectado com sucesso!",
+        disconnectedAlert: "A conexão foi encerrada pelo outro participante.",
+        connError: "Não foi possível conectar a esse ID. Verifique se o amigo está online.",
+        emptyMsgError: "Digite uma mensagem antes de enviar.",
+        originalTag: "Original:",
+        translatedTag: "Traduzido:",
+        showOriginalBtn: "Ver original",
+        showTranslatedBtn: "Ver tradução",
+        translatingStatus: "Traduzindo...",
+        leaveBtn: "Sair"
+      },
+      en: {
+        subtitle: "Real-Time Auto-Translating Chat",
+        infoBanner: "You can chat in English with someone who speaks Portuguese. Your messages will be automatically translated to Portuguese for them, and theirs will arrive in English for you!",
+        yourIdTitle: "Your Connection ID",
+        statusConnecting: "Connecting to network...",
+        statusReady: "Ready to Connect",
+        btnCopy: "Copy",
+        btnInvite: "Copy Invite Link",
+        btnQr: "View QR Code",
+        orLabel: "Or Connect",
+        friendIdLabel: "Friend's ID or Link",
+        friendIdPlaceholder: "Paste your friend's ID here...",
+        btnConnect: "Start Chat",
+        btnConnecting: "Connecting...",
+        yourNameLabel: "Your nickname:",
+        chatInputPlaceholder: "Type your message in English...",
+        autoTranslateNotice: "Real-time translation active:",
+        originalTapHint: "Tap message to view original text",
+        encNotice: "Secure P2P chat started. Messages are translated automatically.",
+        typingText: "is typing...",
+        qrTitle: "Connection QR Code",
+        qrDesc: "Scan with another phone's camera to join this conversation instantly.",
+        btnClose: "Close",
+        copiedToast: "Copied to clipboard!",
+        inviteCopiedToast: "Invite link copied! Send it to your friend.",
+        connectedToast: "Connected successfully!",
+        disconnectedAlert: "Connection closed by the peer.",
+        connError: "Could not connect to that ID. Make sure your friend is online.",
+        emptyMsgError: "Please type a message first.",
+        originalTag: "Original:",
+        translatedTag: "Translated:",
+        showOriginalBtn: "View original",
+        showTranslatedBtn: "View translation",
+        translatingStatus: "Translating...",
+        leaveBtn: "Leave"
+      }
+    };
+
+    /* =======================================================
+       SÍNTESE DE ÁUDIO SUAVE (SEM ARQUIVOS EXTERNOS)
+       ======================================================= */
+    let audioCtx = null;
+    function playBeep(type = 'in') {
+      if (!soundEnabled) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+        if (type === 'out') {
+          // Tom ascendente suave de envio
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.08);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.linearRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } else if (type === 'in') {
+          // Tom doce duplo de recebimento
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(640, now);
+          osc.frequency.setValueAtTime(860, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.linearRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+      } catch (e) {
+        // Áudio desabilitado ou sem interação prévia
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').innerText = soundEnabled ? '🔔' : '🔕';
+      showToast(soundEnabled ? 'Sons ativados / Sounds on' : 'Sons silenciados / Sounds muted', '🔔');
+    }
+
+    /* =======================================================
+       INTERNACIONALIZAÇÃO (I18N) E TROCA DE IDIOMA
+       ======================================================= */
+    function switchLanguage(lang) {
+      currentLang = lang;
+      const t = i18n[lang];
+
+      // Atualiza botões do seletor
+      const btnPt = document.getElementById('btn-lang-pt');
+      const btnEn = document.getElementById('btn-lang-en');
+      if (lang === 'pt') {
+        btnPt.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
+        btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+        document.documentElement.lang = 'pt-BR';
+      } else {
+        btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
+        btnPt.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+        document.documentElement.lang = 'en-US';
+      }
+
+      // Atualiza textos da UI
+      document.getElementById('lbl-subtitle').innerText = t.subtitle;
+      document.getElementById('lbl-info-banner').innerText = t.infoBanner;
+      document.getElementById('lbl-your-id-title').innerText = t.yourIdTitle;
+      document.getElementById('lbl-btn-copy').innerText = t.btnCopy;
+      document.getElementById('lbl-btn-invite').innerText = t.btnInvite;
+      document.getElementById('lbl-btn-qr').innerText = t.btnQr;
+      document.getElementById('lbl-or').innerText = t.orLabel;
+      document.getElementById('lbl-friend-id').innerText = t.friendIdLabel;
+      document.getElementById('peer-id-input').placeholder = t.friendIdPlaceholder;
+      document.getElementById('lbl-btn-connect').innerText = t.btnConnect;
+      document.getElementById('lbl-your-name').innerText = t.yourNameLabel;
+      document.getElementById('chat-input').placeholder = t.chatInputPlaceholder;
+      document.getElementById('lbl-auto-translate-notice').innerText = t.autoTranslateNotice;
+      document.getElementById('lbl-original-tap-hint').innerText = t.originalTapHint;
+      document.getElementById('lbl-enc-notice').innerText = t.encNotice;
+      document.getElementById('lbl-qr-title').innerText = t.qrTitle;
+      document.getElementById('lbl-qr-desc').innerText = t.qrDesc;
+      document.getElementById('lbl-btn-leave').innerText = t.leaveBtn;
+
+      // Seletor rápido no chat
+      document.getElementById('chat-lang-flag').innerText = lang === 'pt' ? '🇧🇷' : '🇺🇸';
+      document.getElementById('chat-lang-code').innerText = lang.toUpperCase();
+
+      if (peer && peer.open) {
+        document.getElementById('status-badge-text').innerText = t.statusReady;
+      }
+
+      // Salva preferência local
+      try { localStorage.setItem('nexus_lang', lang); } catch (e) {}
+
+      // Se já houver conexão ativa, avisa o outro par sobre o idioma escolhido
+      if (conn && conn.open) {
+        conn.send({
+          type: 'lang_update',
+          lang: currentLang,
+          name: getNickname()
+        });
+      }
+    }
+
+    function toggleCurrentLanguage() {
+      switchLanguage(currentLang === 'pt' ? 'en' : 'pt');
+    }
+
+    function getNickname() {
+      const input = document.getElementById('user-nickname');
+      return (input && input.value.trim()) ? input.value.trim() : (currentLang === 'pt' ? 'Usuário' : 'User');
+    }
+
+    function saveNickname() {
+      try { localStorage.setItem('nexus_nickname', getNickname()); } catch(e) {}
+    }
+
+    /* =======================================================
+       MOTOR DE TRADUÇÃO INTELIGENTE (MULTI-CAMADAS)
+       ======================================================= */
+    // Dicionário essencial de fallback offline instantâneo
+    const quickDictPTtoEN = {
+      "olá": "hello", "ola": "hello", "oi": "hi", "bom dia": "good morning",
+      "boa tarde": "good afternoon", "boa noite": "good night", "tudo bem?": "how are you?",
+      "como vai?": "how are you doing?", "sim": "yes", "não": "no", "nao": "no",
+      "por favor": "please", "obrigado": "thank you", "obrigada": "thank you",
+      "de nada": "you're welcome", "tchau": "bye", "até mais": "see you later",
+      "como você se chama?": "what is your name?", "onde você mora?": "where do you live?",
+      "brasil": "Brazil", "estados unidos": "United States", "estou bem": "I'm good",
+      "muito obrigado": "thank you very much", "legal": "cool", "beleza": "awesome"
+    };
+
+    const quickDictENtoPT = {
+      "hello": "olá", "hi": "oi", "good morning": "bom dia", "good afternoon": "boa tarde",
+      "good night": "boa noite", "how are you?": "tudo bem?", "how are you doing?": "como vai você?",
+      "yes": "sim", "no": "não", "please": "por favor", "thank you": "obrigado",
+      "thanks": "valeu", "you're welcome": "de nada", "bye": "tchau", "see you later": "até mais",
+      "what is your name?": "qual é o seu nome?", "where do you live?": "onde você mora?",
+      "brazil": "Brasil", "united states": "Estados Unidos", "i'm good": "estou bem",
+      "thank you very much": "muito obrigado", "cool": "legal", "awesome": "incrível"
+    };
+
+    async function translateText(text, fromLang, toLang) {
+      if (!text || text.trim() === '') return '';
+      if (fromLang === toLang) return text;
+
+      const trimmed = text.trim();
+      const lower = trimmed.toLowerCase();
+
+      // 1. Tenta window.ia se estiver rodando dentro do ecossistema inteligente Lume
+      try {
+        const ia = window.ia || (window.parent && window.parent.ia);
+        if (typeof ia === 'function') {
+          const targetName = toLang === 'en' ? 'English (US)' : 'Portuguese (Brazil)';
+          const sourceName = fromLang === 'en' ? 'English' : 'Portuguese';
+          const prompt = `Translate this chat message from ${sourceName} into ${targetName}. Return ONLY the direct translation, preserving emojis and tone, without quotes or explanations:\n"${trimmed}"`;
+          const result = await ia(prompt);
+          if (result && typeof result === 'string' && result.trim()) {
+            return result.trim().replace(/^["']|["']$/g, '');
+          }
+        }
+      } catch (err) {
+        console.warn('window.ia não disponível, usando fallback Web...', err);
+      }
+
+      // 2. Tenta Google Translate endpoint gratuito e rápido (JSON direto)
+      try {
+        const sourceCode = fromLang === 'pt' ? 'pt' : 'en';
+        const targetCode = toLang === 'en' ? 'en' : 'pt';
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceCode}&tl=${targetCode}&dt=t&q=${encodeURIComponent(trimmed)}`;
+        
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data[0] && Array.isArray(data[0])) {
+            const translatedFull = data[0].map(segment => segment[0]).join('');
+            if (translatedFull && translatedFull.trim()) {
+              return translatedFull.trim();
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Tentando MyMemory fallback...', e);
+      }
+
+      // 3. Fallback via MyMemory Public API
+      try {
+        const langpair = `${fromLang}|${toLang}`;
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=${langpair}`;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.responseData && data.responseData.translatedText) {
+            return data.responseData.translatedText;
+          }
+        }
+      } catch (e) {
+        console.warn('Tentando dicionário heurístico...', e);
+      }
+
+      // 4. Fallback no dicionário local
+      if (fromLang === 'pt' && quickDictPTtoEN[lower]) {
+        return quickDictPTtoEN[lower];
+      }
+      if (fromLang === 'en' && quickDictENtoPT[lower]) {
+        return quickDictENtoPT[lower];
+      }
+
+      // Se falhar tudo, retorna o texto original intacto
+      return trimmed;
+    }
+
+    /* =======================================================
+       INICIALIZAÇÃO DO PEERJS (WEBRTC P2P GLOBAL)
+       ======================================================= */
+    function initPeer() {
+      // Gera ID curto amigável ou reutiliza
+      const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const customPrefix = 'NX-';
+      const desiredId = customPrefix + randomPart;
+
+      try {
+        peer = new Peer(desiredId, {
+          debug: 1,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:global.stun.twilio.com:3478' }
+            ]
+          }
+        });
+      } catch (e) {
+        // Fallback para construtor sem ID
+        peer = new Peer();
+      }
+
+      peer.on('open', (id) => {
+        myPeerId = id;
+        document.getElementById('my-peer-id-display').innerText = id;
+        const t = i18n[currentLang];
+        document.getElementById('status-badge-text').innerText = t.statusReady;
+        
+        // Gera imagem do QR Code
+        updateQrCode(id);
+
+        // Verifica se há ID na URL para auto-conexão (?peer=XYZ ou #peer=XYZ)
+        checkUrlForPeerId();
+      });
+
+      peer.on('connection', (incomingConn) => {
+        conn = incomingConn;
+        setupConnectionEvents();
+      });
+
+      peer.on('error', (err) => {
+        console.error('PeerJS error:', err);
+        const t = i18n[currentLang];
+        document.getElementById('status-badge-text').innerText = 'Erro / Error';
+        showToast(err.type || 'Erro na rede', '⚠️');
+      });
+
+      peer.on('disconnected', () => {
+        if (peer && !peer.destroyed) {
+          peer.reconnect();
+        }
+      });
+    }
+
+    function checkUrlForPeerId() {
+      let targetId = null;
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('peer')) {
+          targetId = urlParams.get('peer');
+        } else if (window.location.hash) {
+          const match = window.location.hash.match(/peer=([A-Za-z0-9_-]+)/);
+          if (match && match[1]) targetId = match[1];
+        }
+      } catch (e) {}
+
+      if (targetId && targetId !== myPeerId) {
+        document.getElementById('peer-id-input').value = targetId;
+        showToast(currentLang === 'pt' ? 'ID do amigo detectado pelo link!' : 'Friend ID found in link!', '🔗');
+      }
+    }
+
+    function connectToFriend() {
+      let friendId = document.getElementById('peer-id-input').value.trim();
+      const t = i18n[currentLang];
+
+      if (!friendId) {
+        showToast(t.friendIdPlaceholder, '⚠️');
+        return;
+      }
+
+      // Se a pessoa colou o link inteiro, extrai só o ID
+      if (friendId.includes('peer=')) {
+        const match = friendId.match(/peer=([A-Za-z0-9_-]+)/);
+        if (match && match[1]) friendId = match[1];
+      }
+
+      if (friendId === myPeerId) {
+        showToast(currentLang === 'pt' ? 'Você não pode conectar a você mesmo!' : 'You cannot connect to yourself!', '⚠️');
+        return;
+      }
+
+      document.getElementById('lbl-btn-connect').innerText = t.btnConnecting;
+
+      try {
+        conn = peer.connect(friendId, { reliable: true });
+        setupConnectionEvents();
+      } catch (e) {
+        showToast(t.connError, '❌');
+        document.getElementById('lbl-btn-connect').innerText = t.btnConnect;
+      }
+    }
+
+    function setupConnectionEvents() {
+      if (!conn) return;
+
+      conn.on('open', () => {
+        isConnected = true;
+        showChatScreen();
+        showToast(i18n[currentLang].connectedToast, '🎉');
+        playBeep('in');
+
+        // Envia handshake inicial com idioma e apelido
+        conn.send({
+          type: 'handshake',
+          lang: currentLang,
+          name: getNickname()
+        });
+      });
+
+      conn.on('data', async (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+
+        if (payload.type === 'handshake' || payload.type === 'lang_update') {
+          peerLang = payload.lang || 'en';
+          const peerName = payload.name || (peerLang === 'en' ? 'American Friend' : 'Amigo Brasileiro');
+          updateRemoteHeader(peerName, peerLang);
+          
+          if (payload.type === 'handshake') {
+            // Responde com o nosso handshake se necessário
+            conn.send({
+              type: 'handshake_ack',
+              lang: currentLang,
+              name: getNickname()
+            });
+          }
+        } else if (payload.type === 'handshake_ack') {
+          peerLang = payload.lang || 'en';
+          const peerName = payload.name || (peerLang === 'en' ? 'American Friend' : 'Amigo Brasileiro');
+          updateRemoteHeader(peerName, peerLang);
+        } else if (payload.type === 'chat_message') {
+          await receiveIncomingMessage(payload);
+        } else if (payload.type === 'typing') {
+          showRemoteTyping(payload.name);
+        }
+      });
+
+      conn.on('close', () => {
+        isConnected = false;
+        showToast(i18n[currentLang].disconnectedAlert, 'ℹ️');
+        setTimeout(() => {
+          disconnectAndReset();
+        }, 1500);
+      });
+
+      conn.on('error', (err) => {
+        console.error('Conn error:', err);
+        showToast(i18n[currentLang].connError, '❌');
+        document.getElementById('lbl-btn-connect').innerText = i18n[currentLang].btnConnect;
+      });
+    }
+
+    function updateRemoteHeader(name, lang) {
+      document.getElementById('chat-peer-name').innerText = name;
+      const flag = lang === 'en' ? '🇺🇸' : '🇧🇷';
+      const code = lang.toUpperCase();
+      document.getElementById('chat-peer-lang-tag').innerText = `${flag} ${code}`;
+      document.getElementById('chat-avatar').innerText = flag;
+      document.getElementById('lbl-translation-pair').innerText = `${currentLang.toUpperCase()} ⇄ ${lang.toUpperCase()}`;
+    }
+
+    function showChatScreen() {
+      document.getElementById('setup-view').classList.add('hidden');
+      document.getElementById('chat-view').classList.remove('hidden');
+      document.getElementById('chat-input').focus();
+    }
+
+    function disconnectAndReset() {
+      if (conn) {
+        try { conn.close(); } catch(e) {}
+        conn = null;
+      }
+      isConnected = false;
+      document.getElementById('chat-view').classList.add('hidden');
+      document.getElementById('setup-view').classList.remove('hidden');
+      document.getElementById('lbl-btn-connect').innerText = i18n[currentLang].btnConnect;
+    }
+
+    /* =======================================================
+       SISTEMA DE MENSAGENS E TRADUÇÃO VISUAL
+       ======================================================= */
+    async function sendMessage() {
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      const t = i18n[currentLang];
+
+      if (!text) {
+        showToast(t.emptyMsgError, '✍️');
+        return;
+      }
+
+      if (!conn || !isConnected) {
+        showToast(t.connError, '❌');
+        return;
+      }
+
+      const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      // Dados enviados ao amigo
+      const payload = {
+        type: 'chat_message',
+        id: msgId,
+        text: text,
+        fromLang: currentLang,
+        senderName: getNickname(),
+        time: timeStr
+      };
+
+      conn.send(payload);
+
+      // Renderiza na tela do remetente (no idioma dele)
+      appendSentBubble(text, timeStr, currentLang);
+      playBeep('out');
+
+      input.value = '';
+      input.focus();
+    }
+
+    function appendSentBubble(text, timeStr, lang) {
+      const container = document.getElementById('messages-container');
+      const row = document.createElement('div');
+      row.className = 'flex justify-end fade-in';
+
+      const flag = lang === 'pt' ? '🇧🇷' : '🇺🇸';
+
+      row.innerHTML = `
+        <div class="max-w-[85%] sm:max-w-[75%] bubble-out text-white p-3.5 shadow-md flex flex-col gap-1 rounded-2xl">
+          <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(text)}</p>
+          <div class="flex items-center justify-end gap-1.5 text-[10px] text-blue-200/80 pt-0.5">
+            <span>${flag}</span>
+            <span>${timeStr}</span>
+            <span>✓✓</span>
+          </div>
+        </div>
+      `;
+
+      container.appendChild(row);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function receiveIncomingMessage(payload) {
+      const container = document.getElementById('messages-container');
+      const row = document.createElement('div');
+      row.className = 'flex justify-start fade-in';
+
+      const bubbleId = 'bubble_' + payload.id;
+      const transId = 'trans_' + payload.id;
+      const metaId = 'meta_' + payload.id;
+      const btnId = 'toggle_btn_' + payload.id;
+
+      const sourceLang = payload.fromLang || 'pt';
+      const targetLang = currentLang; // nosso idioma
+      const sourceFlag = sourceLang === 'pt' ? '🇧🇷' : '🇺🇸';
+      const targetFlag = targetLang === 'pt' ? '🇧🇷' : '🇺🇸';
+      const t = i18n[currentLang];
+
+      // Se veio no mesmo idioma, não precisa traduzir
+      const needsTranslation = sourceLang !== targetLang;
+
+      row.innerHTML = `
+        <div id="${bubbleId}" class="max-w-[85%] sm:max-w-[75%] bubble-in text-slate-100 p-3.5 shadow-md flex flex-col gap-1.5 rounded-2xl">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pb-0.5 border-b border-slate-700/40">
+            <span class="font-bold text-blue-400 flex items-center gap-1">
+              <span>${sourceFlag}</span> ${escapeHtml(payload.senderName || 'Amigo')}
+            </span>
+            <span class="text-[10px] text-slate-500">${payload.time || ''}</span>
+          </div>
+
+          <!-- Texto Principal da Mensagem -->
+          <div class="relative min-h-[22px]">
+            <p id="${transId}" class="text-sm leading-relaxed break-words whitespace-pre-wrap ${needsTranslation ? 'text-blue-100 italic' : ''}">
+              ${needsTranslation ? `<span class="inline-flex items-center gap-1 text-slate-400"><span class="animate-spin text-xs">⏳</span> ${t.translatingStatus}</span>` : escapeHtml(payload.text)}
+            </p>
+          </div>
+
+          <!-- Metadado de Tradução com Alternador -->
+          ${needsTranslation ? `
+            <div id="${metaId}" class="pt-1.5 mt-0.5 border-t border-slate-700/50 flex items-center justify-between text-[11px] text-slate-400">
+              <span class="flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                <span>✨</span> <span>Traduzido para ${targetFlag}</span>
+              </span>
+              <button id="${btnId}" class="text-[10px] text-blue-400 hover:text-blue-300 underline font-medium">
+                ${t.showOriginalBtn}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      container.appendChild(row);
+      container.scrollTop = container.scrollHeight;
+      playBeep('in');
+
+      // Se precisar de tradução, roda o algoritmo em background
+      if (needsTranslation) {
+        try {
+          const translatedText = await translateText(payload.text, sourceLang, targetLang);
+          const transElem = document.getElementById(transId);
+          const metaElem = document.getElementById(metaId);
+          const toggleBtn = document.getElementById(btnId);
+
+          if (transElem) {
+            transElem.classList.remove('italic', 'text-blue-100');
+            transElem.innerText = translatedText;
+
+            // Configura alternador para ver o original
+            let isShowingOriginal = false;
+            if (toggleBtn) {
+              toggleBtn.onclick = () => {
+                isShowingOriginal = !isShowingOriginal;
+                if (isShowingOriginal) {
+                  transElem.innerText = payload.text;
+                  toggleBtn.innerText = t.showTranslatedBtn;
+                  if (metaElem) {
+                    metaElem.querySelector('span').innerHTML = `<span class="text-amber-400">📝 Original ${sourceFlag}</span>`;
+                  }
+                } else {
+                  transElem.innerText = translatedText;
+                  toggleBtn.innerText = t.showOriginalBtn;
+                  if (metaElem) {
+                    metaElem.querySelector('span').innerHTML = `<span>✨</span> <span class="text-emerald-400">Traduzido para ${targetFlag}</span>`;
+                  }
+                }
+              };
+            }
+          }
+        } catch (e) {
+          console.error('Falha ao renderizar tradução:', e);
+          const transElem = document.getElementById(transId);
+          if (transElem) transElem.innerText = payload.text;
+        }
+      }
+    }
+
+    /* =======================================================
+       INDICADOR DE DIGITANDO
+       ======================================================= */
+    document.getElementById('chat-input').addEventListener('input', () => {
+      if (conn && isConnected) {
+        conn.send({
+          type: 'typing',
+          name: getNickname()
+        });
+      }
+    });
+
+    document.getElementById('chat-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        sendMessage();
+      }
+    });
+
+    function showRemoteTyping(name) {
+      const el = document.getElementById('typing-indicator');
+      const textEl = document.getElementById('lbl-typing-text');
+      const displayName = name || (currentLang === 'pt' ? 'O amigo' : 'Friend');
+      textEl.innerText = `${displayName} ${i18n[currentLang].typingText}`;
+      el.classList.remove('hidden');
+
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2000);
+    }
+
+    function insertEmoji(char) {
+      const input = document.getElementById('chat-input');
+      input.value += char;
+      input.focus();
+    }
+
+    /* =======================================================
+       COMPARTILHAMENTO, LINK DE CONVITE E QR CODE
+       ======================================================= */
+    function getInviteUrl() {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?peer=${myPeerId}`;
+    }
+
+    function copyMyId() {
+      if (!myPeerId) return;
+      navigator.clipboard.writeText(myPeerId).then(() => {
+        showToast(i18n[currentLang].copiedToast, '📋');
+      }).catch(() => {
+        prompt('Copie seu ID manualmente:', myPeerId);
+      });
+    }
+
+    function copyInviteLink() {
+      if (!myPeerId) return;
+      const link = getInviteUrl();
+      navigator.clipboard.writeText(link).then(() => {
+        showToast(i18n[currentLang].inviteCopiedToast, '🔗');
+      }).catch(() => {
+        prompt('Copie o link de convite:', link);
+      });
+    }
+
+    function updateQrCode(id) {
+      const inviteUrl = getInviteUrl();
+      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(inviteUrl)}&color=090d16`;
+      const img = document.getElementById('qr-img');
+      if (img) img.src = qrApiUrl;
+    }
+
+    function toggleQrModal(show) {
+      const modal = document.getElementById('modal-qr');
+      if (show) {
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    /* =======================================================
+       UTILITÁRIOS: TOAST E ESCAPE
+       ======================================================= */
+    let toastTimeout = null;
+    function showToast(text, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-icon').innerText = icon;
+      document.getElementById('toast-text').innerText = text;
+
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* =======================================================
+       INICIALIZAÇÃO DO APP NO CARREGAMENTO
+       ======================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      // Carrega nickname salvo se houver
+      try {
+        const savedNick = localStorage.getItem('nexus_nickname');
+        if (savedNick) document.getElementById('user-nickname').value = savedNick;
+        
+        const savedLang = localStorage.getItem('nexus_lang');
+        if (savedLang === 'en' || savedLang === 'pt') {
+          switchLanguage(savedLang);
+        } else {
+          // Detecta pelo navegador
+          const navLang = navigator.language || navigator.userLanguage || 'pt';
+          if (navLang.toLowerCase().startsWith('en')) {
+            switchLanguage('en');
+          } else {
+            switchLanguage('pt');
+          }
+        }
+      } catch (e) {
+        switchLanguage('pt');
+      }
+
+      initPeer();
+    });
+  </script>
+</body>
+</html>
