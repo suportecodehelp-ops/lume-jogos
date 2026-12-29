@@ -15,15 +15,19 @@
             --discord-text: #dbdee1;
             --discord-hover: #35373c;
         }
-        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'gg sans', 'Noto Sans', sans-serif; height: 100dvh; }
-        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
-        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; }
-        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; font-size: 16px; }
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; height: 100dvh; font-size: 17px; }
+        .sidebar { background-color: var(--discord-sidebar); width: 280px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; position: relative; }
+        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 17px; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
-        #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; padding: 20px; place-items: center; }
-        video { width: 100%; max-width: 500px; border-radius: 12px; background: #000; }
-        video.local-video { transform: scaleX(-1); }
+        #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #111214; z-index: 100; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .call-ui { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; height: 100%; }
+        .remote-stream-container { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16/9; background: #000; border-radius: 16px; overflow: hidden; display: flex; items-center; justify-center; }
+        .local-stream-mini { position: absolute; bottom: 20px; right: 20px; width: 150px; aspect-ratio: 16/9; background: #222; border-radius: 8px; border: 2px solid var(--discord-accent); z-index: 10; transform: scaleX(-1); object-fit: cover; }
+        .voice-avatar { width: 150px; height: 150px; border-radius: 50%; background: var(--discord-accent); display: flex; items-center; justify-center; font-size: 60px; color: white; border: 4px solid #fff; box-shadow: 0 0 20px rgba(88,101,242,0.4); }
+        video { width: 100%; height: 100%; object-fit: cover; }
         .zoom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
         .zoom-modal.active { display: flex; }
         .zoom-img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -112,12 +116,12 @@
             <div class="flex items-center gap-3">
                 <button onclick="app.toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-bars"></i></button>
                 <i class="fas fa-at text-gray-400"></i>
-                <span class="font-bold" id="chat-title">Nexus Chat</span>
+                <span class="font-bold flex items-center gap-2" id="chat-title">Nexus Chat</span>
             </div>
             <div class="flex items-center gap-4 text-gray-400">
-                <button onclick="app.startCall('audio')" class="hover:text-white"><i class="fas fa-phone"></i></button>
-                <button onclick="app.startCall('video')" class="hover:text-white"><i class="fas fa-video"></i></button>
-                <button onclick="app.requestNotif()" class="hover:text-white"><i class="fas fa-bell"></i></button>
+                <button onclick="app.startCall('audio')" class="hover:text-white hidden" id="btn-call-audio"><i class="fas fa-phone"></i></button>
+                <button onclick="app.startCall('video')" class="hover:text-white hidden" id="btn-call-video"><i class="fas fa-video"></i></button>
+                <button onclick="app.closeCurrentChat()" class="hover:text-white"><i class="fas fa-xmark"></i></button>
             </div>
         </header>
 
@@ -129,13 +133,20 @@
             </div>
         </div>
 
-        <div class="p-4">
-            <div class="flex items-center bg-[#383a40] rounded-lg px-4 gap-4">
+        <div class="px-4 pb-4">
+            <div id="typing-indicator" class="text-xs text-gray-400 mb-1 ml-2 h-4 italic"></div>
+            <div id="file-preview" class="hidden bg-[#2b2d31] p-2 rounded-t-lg border-x border-t border-[#1e1f22] flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm text-gray-300">
+                    <i class="fas fa-file"></i> <span id="preview-filename"></span>
+                </div>
+                <button onclick="app.cancelFile()" class="text-gray-500 hover:text-red-400"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="flex items-center bg-[#383a40] rounded-lg px-4 gap-4" id="input-container">
                 <label class="cursor-pointer text-gray-400 hover:text-white">
                     <i class="fas fa-circle-plus text-xl"></i>
-                    <input type="file" id="file-input" class="hidden" onchange="app.handleFile(this)">
+                    <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
                 </label>
-                <input type="text" id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3" onkeypress="if(event.key==='Enter') app.send()">
+                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3 bg-transparent resize-none h-12" onkeydown="app.handleKeydown(event)" oninput="app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
                     <i class="fas fa-paper-plane text-lg"></i>
                 </button>
@@ -144,9 +155,14 @@
     </main>
 
     <div id="video-grid">
-        <div class="absolute top-4 right-4 z-[110] flex gap-2">
-            <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full text-white"><i class="fas fa-microphone"></i></button>
-            <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full text-white"><i class="fas fa-phone-slash"></i></button>
+        <div class="call-ui" id="call-ui-content">
+            <!-- Dinâmico -->
+        </div>
+        <div class="fixed bottom-10 left-1/2 -translate-x-1/2 flex gap-4 z-[110]">
+            <button onclick="app.toggleMic()" id="btn-mic" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl"><i class="fas fa-microphone"></i></button>
+            <button onclick="app.toggleCamera()" id="btn-vid-toggle" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl hidden"><i class="fas fa-video"></i></button>
+            <button onclick="app.switchCamera()" id="btn-cam-switch" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl hidden"><i class="fas fa-camera-rotate"></i></button>
+            <button onclick="app.endCall()" class="bg-red-600 hover:bg-red-700 w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl"><i class="fas fa-phone-slash"></i></button>
         </div>
     </div>
 
@@ -461,6 +477,10 @@
             pendingRequests: JSON.parse(localStorage.getItem('nexus_pending_reqs') || '[]'), // [ { id, name } ]
             activeFriendId: null,
             pendingFriendReq: null,
+            stagedFile: null,
+            typingTimeout: null,
+            ringtone: null,
+            langFlags: { pt: '🇧🇷', en: '🇺🇸', es: '🇪🇸', fr: '🇫🇷', de: '🇩🇪', it: '🇮🇹', ja: '🇯🇵' },
 
             init() {
                 localStorage.setItem('nexus_id', this.config.id);
@@ -581,7 +601,21 @@
                 });
 
                 c.on('data', async (data) => {
-                    if (data.type === 'friend_request') {
+                    if (data.type === 'typing') {
+                        this.showRemoteTyping(peerId, data.isTyping);
+                    }
+                    else if (data.type === 'call_rejected') {
+                        this.endCall();
+                        this.showAlert("Chamada recusada pelo usuário.");
+                    }
+                    else if (data.type === 'handshake') {
+                        if (this.friends[peerId]) {
+                            this.friends[peerId].lang = data.lang;
+                            this.saveFriends();
+                            this.renderContactList();
+                        }
+                    }
+                    else if (data.type === 'friend_request') {
                         this.pendingFriendReq = { id: data.id, name: data.name };
                         
                         // Adiciona aos pedidos pendentes se não existir
@@ -624,7 +658,7 @@
             },
 
             async translateText(text, targetLang) {
-                if (!text || !targetLang) return text;
+                if (!text || !targetLang || text.startsWith('http')) return text;
                 try {
                     if (window.parent && typeof window.parent.ia === 'function') {
                         const res = await window.parent.ia(`Traduza apenas o texto a seguir para o idioma ${targetLang}: "${text}"`);
@@ -724,38 +758,119 @@
                 this.saveFriends();
                 this.renderContactList();
 
-                document.getElementById('chat-title').innerText = `${this.friends[friendId].name} (#${friendId})`;
-                document.getElementById('empty-chat-state')?.remove();
+                const flag = this.langFlags[this.friends[friendId].lang] || '';
+                document.getElementById('chat-title').innerHTML = `${friendId === 'SYSTEM' ? '' : flag} ${this.friends[friendId].name}`;
+                document.getElementById('empty-chat-state')?.style.setProperty('display', 'none');
+                
+                document.getElementById('btn-call-audio').classList.remove('hidden');
+                document.getElementById('btn-call-video').classList.remove('hidden');
 
                 this.renderMessages();
                 this.connectTo(friendId);
             },
 
+            closeCurrentChat() {
+                this.activeFriendId = null;
+                document.getElementById('chat-title').innerText = 'Nexus Chat';
+                document.getElementById('chat-messages').innerHTML = `
+                    <div class="text-center py-10 opacity-50" id="empty-chat-state">
+                        <i class="fas fa-comments text-5xl mb-4"></i>
+                        <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
+                        <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
+                    </div>
+                `;
+                document.getElementById('btn-call-audio').classList.add('hidden');
+                document.getElementById('btn-call-video').classList.add('hidden');
+            },
+
+            handleKeydown(e) {
+                const isMobile = window.innerWidth <= 768;
+                if (e.key === 'Enter') {
+                    if (isMobile || e.shiftKey) {
+                        return; // Pula linha
+                    } else {
+                        e.preventDefault();
+                        this.send();
+                    }
+                }
+            },
+
+            broadcastTyping() {
+                if (!this.activeFriendId) return;
+                this.connectTo(this.activeFriendId, (c) => c.send({ type: 'typing', isTyping: true }));
+                clearTimeout(this.typingTimeout);
+                this.typingTimeout = setTimeout(() => {
+                    this.connectTo(this.activeFriendId, (c) => c.send({ type: 'typing', isTyping: false }));
+                }, 3000);
+            },
+
+            showRemoteTyping(id, isTyping) {
+                if (this.activeFriendId === id) {
+                    document.getElementById('typing-indicator').innerText = isTyping ? `${this.friends[id]?.name} está digitando...` : '';
+                }
+            },
+
+            stageFile(input) {
+                const file = input.files[0];
+                if (!file) return;
+                this.stagedFile = file;
+                document.getElementById('file-preview').classList.remove('hidden');
+                document.getElementById('preview-filename').innerText = file.name;
+            },
+
+            cancelFile() {
+                this.stagedFile = null;
+                document.getElementById('file-preview').classList.add('hidden');
+                document.getElementById('file-input').value = '';
+            },
+
             async send() {
                 const input = document.getElementById('msg-input');
                 const text = input.value.trim();
-                if (!text || !this.activeFriendId) return;
+                if (!text && !this.stagedFile) return;
+                if (!this.activeFriendId) return;
 
                 const friendId = this.activeFriendId;
                 const msgObj = {
+                    id: Date.now(),
                     sender: this.config.name,
                     text: text,
                     isMe: true,
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 };
 
+                if (this.stagedFile) {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        msgObj.isFile = true;
+                        msgObj.fileData = {
+                            name: this.stagedFile.name,
+                            fileType: this.stagedFile.type,
+                            content: reader.result
+                        };
+                        this.finalizeSend(friendId, msgObj);
+                        this.cancelFile();
+                    };
+                    reader.readAsDataURL(this.stagedFile);
+                } else {
+                    this.finalizeSend(friendId, msgObj);
+                }
+                input.value = '';
+                input.style.height = '48px';
+            },
+
+            finalizeSend(friendId, msgObj) {
                 this.addMessageToStore(friendId, msgObj);
-                this.friends[friendId].lastMsg = text;
+                this.friends[friendId].lastMsg = msgObj.isFile ? `[Arquivo] ${msgObj.fileData.name}` : msgObj.text;
                 this.saveFriends();
                 this.renderContactList();
                 this.renderMessages();
 
-                input.value = '';
-
                 this.connectTo(friendId, (conn) => {
                     conn.send({
-                        type: 'text',
-                        content: text,
+                        type: msgObj.isFile ? 'file' : 'text',
+                        content: msgObj.text,
+                        fileData: msgObj.fileData,
                         name: this.config.name,
                         lang: this.config.lang
                     });
@@ -871,28 +986,33 @@
                     div.className = "flex gap-4 items-start";
                     
                     let contentHtml = '';
-                    if (msg.isFile) {
+                    if (msg.isCallLog) {
+                        contentHtml = `<div class="flex items-center gap-2 text-xs bg-[#2b2d31] w-fit px-3 py-1 rounded-full border border-white/5 opacity-80">
+                            <i class="fas ${msg.callType === 'video' ? 'fa-video' : 'fa-phone'}"></i>
+                            <span>${msg.text}</span>
+                        </div>`;
+                    } else if (msg.isFile) {
                         const isImg = msg.fileData.fileType.startsWith('image/');
-                        contentHtml = isImg
-                            ? `<img src="${msg.fileData.content}" class="max-w-xs rounded-lg mt-1 shadow-md cursor-pointer hover:opacity-90 transition border border-[#1e1f22]" onclick="app.openImageZoom('${msg.fileData.content}')">`
-                            : `<a href="${msg.fileData.content}" download="${msg.fileData.name}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] mt-1 hover:bg-[#35373c] text-white">
-                                 <i class="fas fa-file-arrow-down text-2xl text-[#5865f2]"></i>
-                                 <div>
-                                    <div class="text-sm font-bold">${msg.fileData.name}</div>
-                                    <div class="text-xs text-gray-400">${i18nDict[this.config.lang]?.clickToDownload || 'Clique para baixar'}</div>
-                                 </div>
-                               </a>`;
+                        contentHtml = `
+                            ${msg.text ? `<div class="text-sm mb-2">${this.linkify(msg.text)}</div>` : ''}
+                            ${isImg ? `<img src="${msg.fileData.content}" class="max-w-xs rounded-lg shadow-md cursor-pointer border border-[#1e1f22]" onclick="app.openImageZoom('${msg.fileData.content}')">` : 
+                            `<a href="${msg.fileData.content}" download="${msg.fileData.name}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] hover:bg-[#35373c] text-white">
+                                <i class="fas fa-file-arrow-down text-2xl text-[#5865f2]"></i>
+                                <div class="text-sm font-bold truncate max-w-[150px]">${msg.fileData.name}</div>
+                            </a>`}
+                        `;
                     } else {
                         contentHtml = `<div class="text-[#dbdee1] text-sm break-words">${this.linkify(msg.text)}</div>`;
                     }
 
+                    const displayName = (msg.isFile && !msg.isMe) ? msg.fileData.name : msg.sender;
                     div.innerHTML = `
                         <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-sm uppercase">
                             ${msg.sender[0]}
                         </div>
-                        <div class="flex-grow">
+                        <div class="flex-grow group relative">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold text-white text-sm">${msg.sender}</span>
+                                <span class="font-bold text-white text-sm">${displayName}</span>
                                 <span class="text-[10px] text-gray-500">${msg.time}</span>
                             </div>
                             ${contentHtml}
@@ -978,70 +1098,103 @@
             },
 
             async startCall(type) {
-                if (!this.activeFriendId) {
-                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                    return this.showAlert(dict.callNoFriend);
-                }
+                if (!this.activeFriendId) return this.showAlert("Selecione um amigo primeiro.");
+                this.playSound('calling');
 
                 try {
-                    const stream = await navigator.mediaDevices.getUserMedia({
-                        video: type === 'video',
-                        audio: true
-                    });
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: type === 'video', audio: true });
                     this.localStream = stream;
-                    
-                    document.getElementById('video-grid').style.display = 'grid';
-                    
-                    const myVideo = document.createElement('video');
-                    myVideo.classList.add('local-video');
-                    myVideo.muted = true;
-                    this.addVideoStream(myVideo, this.localStream);
+                    this.showCallUI(type, true);
 
-                    const call = this.peer.call('NEXUS-' + this.activeFriendId, stream, { metadata: { type } });
+                    const call = this.peer.call('NEXUS-' + this.activeFriendId, stream, { metadata: { type, name: this.config.name } });
                     this.currentCall = call;
 
                     call.on('stream', remoteStream => {
-                        const video = document.createElement('video');
-                        this.addVideoStream(video, remoteStream);
+                        this.stopRingtone();
+                        this.playSound('accepted');
+                        this.updateRemoteStream(remoteStream, type);
                     });
-
                     call.on('close', () => this.endCall());
                 } catch(err) {
-                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                    this.showAlert((dict.mediaError || "Não foi possível acessar a câmera ou microfone: ") + err.message);
+                    this.stopRingtone();
+                    this.showAlert("Erro ao iniciar chamada: " + err.message);
+                }
+            },
+
+            showCallUI(type, isCaller) {
+                const grid = document.getElementById('video-grid');
+                const content = document.getElementById('call-ui-content');
+                grid.style.display = 'flex';
+                document.getElementById('btn-vid-toggle').style.display = type === 'video' ? 'flex' : 'none';
+                document.getElementById('btn-cam-switch').style.display = type === 'video' ? 'flex' : 'none';
+
+                const friend = this.friends[this.activeFriendId];
+                content.innerHTML = `
+                    <div class="remote-stream-container" id="remote-container">
+                        ${type === 'audio' ? `<div class="voice-avatar">${friend?.name[0].toUpperCase() || '?'}</div>` : '<video id="remote-video" autoplay playsinline></video>'}
+                        <video id="local-video-mini" class="local-stream-mini" autoplay playsinline muted></video>
+                    </div>
+                    <div class="text-white text-center">
+                        <div class="text-2xl font-bold">${friend?.name || 'Usuário'}</div>
+                        <div class="text-gray-400">Chamada de ${type === 'video' ? 'Vídeo' : 'Voz'}...</div>
+                    </div>
+                `;
+                const localMini = document.getElementById('local-video-mini');
+                localMini.srcObject = this.localStream;
+            },
+
+            updateRemoteStream(stream, type) {
+                if (type === 'video') {
+                    const video = document.getElementById('remote-video');
+                    if (video) video.srcObject = stream;
+                }
+            },
+
+            stopRingtone() {
+                if (this.ringtone) {
+                    this.ringtone.stop();
+                    this.ringtone = null;
                 }
             },
 
             async answerCall() {
+                this.stopRingtone();
                 document.getElementById('incoming-call-modal').style.display = 'none';
                 if (!this.incomingCall) return;
 
+                const isVideo = this.incomingCall.metadata?.type === 'video';
                 try {
-                    const isVideo = this.incomingCall.options && this.incomingCall.options.metadata && this.incomingCall.options.metadata.type === 'video';
-                    const stream = await navigator.mediaDevices.getUserMedia({
-                        video: isVideo,
-                        audio: true
-                    });
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: isVideo, audio: true });
                     this.localStream = stream;
-                    document.getElementById('video-grid').style.display = 'grid';
-
-                    const myVideo = document.createElement('video');
-                    myVideo.classList.add('local-video');
-                    myVideo.muted = true;
-                    this.addVideoStream(myVideo, this.localStream);
+                    this.activeFriendId = this.incomingCall.peer.replace('NEXUS-', '');
+                    this.showCallUI(isVideo ? 'video' : 'audio', false);
 
                     this.incomingCall.answer(stream);
                     this.currentCall = this.incomingCall;
-
-                    this.currentCall.on('stream', remoteStream => {
-                        const video = document.createElement('video');
-                        this.addVideoStream(video, remoteStream);
-                    });
-
+                    this.currentCall.on('stream', remoteStream => this.updateRemoteStream(remoteStream, isVideo ? 'video' : 'audio'));
                     this.currentCall.on('close', () => this.endCall());
                 } catch(err) {
-                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                    this.showAlert((dict.mediaError || "Erro ao atender chamada: ") + err.message);
+                    this.showAlert("Erro ao atender: " + err.message);
+                }
+            },
+
+            rejectCall() {
+                this.stopRingtone();
+                if (this.incomingCall) {
+                    this.connectTo(this.incomingCall.peer.replace('NEXUS-', ''), (c) => c.send({ type: 'call_rejected' }));
+                    this.incomingCall.close();
+                }
+                document.getElementById('incoming-call-modal').style.display = 'none';
+            },
+
+            switchCamera() {
+                if (this.localStream) {
+                    const videoTrack = this.localStream.getVideoTracks()[0];
+                    if (videoTrack) {
+                        const currentFacing = videoTrack.getSettings().facingMode;
+                        const newFacing = currentFacing === 'user' ? 'environment' : 'user';
+                        videoTrack.applyConstraints({ facingMode: newFacing });
+                    }
                 }
             },
 
@@ -1109,20 +1262,32 @@
                 }, 3000);
             },
 
-            playSound() {
+            playSound(type = 'message') {
                 try {
                     const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (type === 'calling') {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.connect(gain); gain.connect(ctx.destination);
+                        osc.frequency.setValueAtTime(440, ctx.currentTime);
+                        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                        osc.start();
+                        this.ringtone = osc;
+                        return;
+                    }
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-                    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    if (type === 'accepted') {
+                        osc.frequency.setValueAtTime(440, ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.2);
+                    } else {
+                        osc.frequency.setValueAtTime(587, ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+                    }
                     gain.gain.setValueAtTime(0.1, ctx.currentTime);
                     gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-                    osc.start();
-                    osc.stop(ctx.currentTime + 0.3);
+                    osc.start(); osc.stop(ctx.currentTime + 0.3);
                 } catch(e) {}
             },
 
@@ -1138,7 +1303,10 @@
 
             linkify(text) {
                 const urlRegex = /(https?:\/\/[^\s]+)/g;
-                return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" class="text-blue-400 hover:underline">${url}</a>`);
+                return text.replace(urlRegex, (url) => {
+                    const preview = `<div class="mt-2 p-2 bg-black/20 rounded border-l-4 border-indigo-500 text-xs text-gray-400 truncate">${url}</div>`;
+                    return `<a href="${url}" target="_blank" class="text-blue-400 hover:underline font-medium">${url}</a>${preview}`;
+                });
             },
 
             toggleSidebar() {
