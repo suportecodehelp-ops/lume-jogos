@@ -34,7 +34,7 @@
         .zoom-img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .mobile-overlay { display: none; }
         @media (max-width: 768px) {
-            .sidebar { position: fixed; left: -260px; transition: 0.3s; z-index: 50; height: 100dvh; }
+            .sidebar { position: fixed; left: -280px; transition: 0.3s; z-index: 50; height: 100dvh; }
             .sidebar.active { left: 0; }
             .chat-area { width: 100%; height: 100dvh; }
             .mobile-overlay.active { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; }
@@ -134,7 +134,7 @@
             </div>
         </div>
 
-        <div class="px-4 pb-4">
+        <div id="chat-input-area" class="px-4 pb-4 hidden">
             <div id="typing-indicator" class="text-xs text-gray-400 mb-1 ml-2 h-4 italic"></div>
             <div id="file-preview" class="hidden bg-[#2b2d31] p-2 rounded-t-lg border-x border-t border-[#1e1f22] flex items-center justify-between">
                 <div class="flex items-center gap-2 text-sm text-gray-300">
@@ -773,35 +773,41 @@
                 this.activeFriendId = friendId;
                 if (!this.friends[friendId]) return;
                 
-                this.friends[friendId].unread = 0;
-                this.saveFriends();
-                this.renderContactList();
+            this.friends[friendId].unread = 0;
+            this.saveFriends();
+            this.renderContactList();
 
-                const flag = this.langFlags[this.friends[friendId].lang] || '';
-                document.getElementById('chat-title').innerHTML = `${friendId === 'SYSTEM' ? '' : flag} ${this.friends[friendId].name}`;
-                document.getElementById('empty-chat-state')?.style.setProperty('display', 'none');
-                
-                document.getElementById('btn-call-audio').classList.remove('hidden');
-                document.getElementById('btn-call-video').classList.remove('hidden');
+            const flag = this.langFlags[this.friends[friendId].lang] || '';
+            document.getElementById('chat-title').innerHTML = `${friendId === 'SYSTEM' ? '' : flag} ${this.friends[friendId].name}`;
+            document.getElementById('empty-chat-state')?.style.setProperty('display', 'none');
+            document.getElementById('chat-input-area').classList.remove('hidden');
+            
+            document.getElementById('btn-call-audio').classList.remove('hidden');
+            document.getElementById('btn-call-video').classList.remove('hidden');
 
-                this.renderMessages();
-                this.connectTo(friendId);
-            },
+            this.renderMessages();
+            this.connectTo(friendId);
+            setTimeout(() => {
+                const container = document.getElementById('chat-messages');
+                container.scrollTop = container.scrollHeight;
+            }, 100);
+        },
 
-            closeCurrentChat() {
-                if (this.activeFriendId) history.back();
-                this.activeFriendId = null;
-                document.getElementById('chat-title').innerText = 'Nexus Chat';
-                document.getElementById('chat-messages').innerHTML = `
-                    <div class="text-center py-10 opacity-50" id="empty-chat-state">
-                        <i class="fas fa-comments text-5xl mb-4"></i>
-                        <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
-                        <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
-                    </div>
-                `;
-                document.getElementById('btn-call-audio').classList.add('hidden');
-                document.getElementById('btn-call-video').classList.add('hidden');
-            },
+        closeCurrentChat() {
+            if (this.activeFriendId) history.back();
+            this.activeFriendId = null;
+            document.getElementById('chat-title').innerText = 'Nexus Chat';
+            document.getElementById('chat-input-area').classList.add('hidden');
+            document.getElementById('chat-messages').innerHTML = `
+                <div class="text-center py-10 opacity-50" id="empty-chat-state">
+                    <i class="fas fa-comments text-5xl mb-4"></i>
+                    <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
+                    <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
+                </div>
+            `;
+            document.getElementById('btn-call-audio').classList.add('hidden');
+            document.getElementById('btn-call-video').classList.add('hidden');
+        },
 
             handleKeydown(e) {
                 const isMobile = window.innerWidth <= 768;
@@ -1096,28 +1102,47 @@
                     return;
                 }
 
-                ids.forEach(id => {
-                    const friend = this.friends[id];
-                    const isActive = this.activeFriendId === id;
-                    const item = document.createElement('div');
-                    item.className = `flex items-center justify-between p-2.5 rounded cursor-pointer transition ${isActive ? 'bg-[#35373c] text-white' : 'hover:bg-[#35373c]/50 text-gray-300'}`;
-                    item.onclick = () => this.openChat(id);
-
-                    item.innerHTML = `
-                        <div class="flex items-center gap-3 overflow-hidden">
-                            <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                                ${friend.name[0].toUpperCase()}
-                            </div>
-                            <div class="overflow-hidden">
-                                <div class="text-sm font-bold truncate">${friend.name}</div>
-                                <div class="text-xs text-gray-400 truncate">${friend.lastMsg || '#' + id}</div>
-                            </div>
+            ids.forEach(id => {
+                const friend = this.friends[id];
+                const isActive = this.activeFriendId === id;
+                const item = document.createElement('div');
+                item.className = `flex items-center justify-between p-2.5 rounded transition ${isActive ? 'bg-[#35373c] text-white' : 'hover:bg-[#35373c]/50 text-gray-300'}`;
+                
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden flex-grow cursor-pointer" onclick="app.openChat('${id}')">
+                        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                            ${friend.name[0].toUpperCase()}
                         </div>
+                        <div class="overflow-hidden">
+                            <div class="text-sm font-bold truncate">${friend.name}</div>
+                            <div class="text-xs text-gray-400 truncate">${friend.lastMsg || '#' + id}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
                         ${friend.unread > 0 ? `<span class="bg-[#f23f43] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">${friend.unread}</span>` : ''}
-                    `;
-                    list.appendChild(item);
-                });
-            },
+                        <button onclick="app.removeFriend('${id}')" class="text-gray-500 hover:text-red-500 p-1 transition"><i class="fas fa-trash-can"></i></button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        },
+
+        removeFriend(id) {
+            if (!confirm(`Deseja remover ${this.friends[id]?.name}? Isso apagará todo o histórico de conversas.`)) return;
+            
+            delete this.friends[id];
+            delete this.chats[id];
+            
+            this.saveFriends();
+            localStorage.setItem('nexus_chats', JSON.stringify(this.chats));
+            
+            if (this.activeFriendId === id) {
+                this.closeCurrentChat();
+            }
+            
+            this.renderContactList();
+            this.showToast("Amigo removido.");
+        },
 
             saveFriends() {
                 localStorage.setItem('nexus_friends', JSON.stringify(this.friends));
