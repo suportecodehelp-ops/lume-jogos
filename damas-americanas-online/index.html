@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head><script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script><script>function Sala(nome,aoReceber){const id='lume-'+nome,cs=[];let p=new Peer(id),dono=true;const liga=c=>{cs.push(c);c.on('data',d=>{aoReceber(d);if(dono)cs.forEach(o=>o!==c&&o.open&&o.send(d))})};p.on('connection',liga);p.on('error',e=>{if(e.type==='unavailable-id'){dono=false;p=new Peer();p.on('open',()=>liga(p.connect(id)))}});return{enviar:d=>cs.forEach(c=>c.open&&c.send(d))}}</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Damas Americanas Online</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --board-light: #f0d9b5;
+            --board-dark: #b58863;
+            --red: #d32f2f;
+            --white: #f5f5f5;
+            --highlight: rgba(255, 255, 0, 0.4);
+            --can-move: rgba(0, 255, 0, 0.3);
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        #menu {
+            position: absolute;
+            z-index: 100;
+            background: rgba(0,0,0,0.9);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .btn {
+            background: #444;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 10px;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            transition: 0.2s;
+        }
+
+        .btn:hover { background: #666; }
+        .btn-primary { background: var(--red); }
+        .btn-primary:hover { background: #b71c1c; }
+
+        #board-container {
+            position: relative;
+            width: 90vmin;
+            height: 90vmin;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            border: 5px solid #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .cell {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .cell.light { background-color: var(--board-light); }
+        .cell.dark { background-color: var(--board-dark); }
+
+        .piece {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: inset 0 -5px 5px rgba(0,0,0,0.3), 0 2px 5px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 0.2s;
+        }
+
+        .piece.red { background-color: var(--red); }
+        .piece.white { background-color: var(--white); }
+        
+        .piece.king::after {
+            content: "👑";
+            font-size: 1.5rem;
+            color: gold;
+            text-shadow: 0 1px 2px black;
+        }
+
+        .piece.selected {
+            transform: scale(1.1);
+            outline: 4px solid yellow;
+        }
+
+        .move-hint {
+            width: 30%;
+            height: 30%;
+            background: var(--can-move);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        #status {
+            margin-top: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        #peer-info {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-top: 10px;
+        }
+
+        input {
+            padding: 10px;
+            border-radius: 4px;
+            border: none;
+            width: 250px;
+            margin: 5px;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>Damas Online</h1>
+        <div id="setup-view">
+            <button class="btn btn-primary" onclick="hostRoom()">Criar Sala (Vermelhas)</button>
+            <br>
+            <input type="text" id="joinId" placeholder="ID da sala do amigo">
+            <button class="btn" onclick="joinRoom()">Entrar em Sala (Brancas)</button>
+        </div>
+        <div id="wait-view" class="hidden">
+            <p>Seu ID da sala:</p>
+            <h2 id="my-id">...</h2>
+            <p>Envie este ID para o oponente.</p>
+            <button class="btn" onclick="copyId()">Copiar Link de Convite</button>
+            <button class="btn" onclick="location.reload()">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="board-container"></div>
+    <div id="status">Aguardando conexão...</div>
+    <div id="peer-info"></div>
+
+    <script>
+        const boardElement = document.getElementById('board-container');
+        const statusElement = document.getElementById('status');
+        const menu = document.getElementById('menu');
+        
+        let board = [];
+        let selectedCell = null;
+        let turn = 'red'; // red or white
+        let myColor = null;
+        let peer = null;
+        let conn = null;
+        let mustJump = false;
+        let multiJumpPiece = null;
+
+        const AUDIO_MOVE = new AudioContext();
+
+        function playSound(freq) {
+            const osc = AUDIO_MOVE.createOscillator();
+            const gain = AUDIO_MOVE.createGain();
+            osc.connect(gain);
+            gain.connect(AUDIO_MOVE.destination);
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.1, AUDIO_MOVE.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, AUDIO_MOVE.currentTime + 0.2);
+            osc.start();
+            osc.stop(AUDIO_MOVE.currentTime + 0.2);
+        }
+
+        function initBoard() {
+            board = Array(8).fill(null).map(() => Array(8).fill(null));
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if ((r + c) % 2 !== 0) {
+                        if (r < 3) board[r][c] = { color: 'white', king: false };
+                        if (r > 4) board[r][c] = { color: 'red', king: false };
+                    }
+                }
+            }
+            render();
+        }
+
+        function render() {
+            boardElement.innerHTML = '';
+            const possibleMoves = selectedCell ? getValidMoves(selectedCell.r, selectedCell.c) : [];
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    const piece = board[r][c];
+                    if (piece) {
+                        const div = document.createElement('div');
+                        div.className = `piece ${piece.color} ${piece.king ? 'king' : ''}`;
+                        if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+                            div.classList.add('selected');
+                        }
+                        cell.appendChild(div);
+                    }
+
+                    if (possibleMoves.some(m => m.toR === r && m.toC === c)) {
+                        const hint = document.createElement('div');
+                        hint.className = 'move-hint';
+                        cell.appendChild(hint);
+                    }
+
+                    cell.onclick = () => handleCellClick(r, c);
+                    boardElement.appendChild(cell);
+                }
+            }
+            
+            if (myColor) {
+                statusElement.innerText = turn === myColor ? "Sua vez!" : "Vez do oponente...";
+                statusElement.style.color = turn === 'red' ? 'var(--red)' : 'var(--white)';
+            }
+        }
+
+        function handleCellClick(r, c) {
+            if (turn !== myColor) return;
+
+            const piece = board[r][c];
+
+            if (piece && piece.color === turn) {
+                // Se estamos em meio a um pulo múltiplo, só podemos selecionar a mesma peça
+                if (multiJumpPiece && (multiJumpPiece.r !== r || multiJumpPiece.c !== c)) return;
+                
+                selectedCell = { r, c };
+                render();
+                return;
+            }
+
+            if (selectedCell) {
+                const moves = getValidMoves(selectedCell.r, selectedCell.c);
+                const move = moves.find(m => m.toR === r && m.toC === c);
+
+                if (move) {
+                    executeMove(move);
+                    syncMove(move);
+                } else {
+                    if (!multiJumpPiece) {
+                        selectedCell = null;
+                        render();
+                    }
+                }
+            }
+        }
+
+        function getValidMoves(r, c) {
+            const piece = board[r][c];
+            if (!piece) return [];
+
+            let moves = [];
+            const directions = piece.king ? [[1,1], [1,-1], [-1,1], [-1,-1]] : 
+                             (piece.color === 'white' ? [[1,1], [1,-1]] : [[-1,1], [-1,-1]]);
+
+            // Verificar capturas (obrigatórias)
+            directions.forEach(([dr, dc]) => {
+                const midR = r + dr;
+                const midC = c + dc;
+                const toR = r + dr * 2;
+                const toC = c + dc * 2;
+
+                if (toR >= 0 && toR < 8 && toC >= 0 && toC < 8) {
+                    const midPiece = board[midR][midC];
+                    if (midPiece && midPiece.color !== piece.color && !board[toR][toC]) {
+                        moves.push({ fromR: r, fromC: c, toR, toC, capturedR: midR, capturedC: midC, jump: true });
+                    }
+                }
+            });
+
+            // Se não for pulo obrigatório e não houver pulos disponíveis em lugar nenhum do tabuleiro
+            if (moves.length === 0 && !isAnyJumpAvailable(piece.color) && !multiJumpPiece) {
+                directions.forEach(([dr, dc]) => {
+                    const toR = r + dr;
+                    const toC = c + dc;
+                    if (toR >= 0 && toR < 8 && toC >= 0 && toC < 8 && !board[toR][toC]) {
+                        moves.push({ fromR: r, fromC: c, toR, toC, jump: false });
+                    }
+                } );
+            }
+
+            return moves;
+        }
+
+        function isAnyJumpAvailable(color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (p && p.color === color) {
+                        const dirs = p.king ? [[1,1], [1,-1], [-1,1], [-1,-1]] : 
+                                    (p.color === 'white' ? [[1,1], [1,-1]] : [[-1,1], [-1,-1]]);
+                        for (let [dr, dc] of dirs) {
+                            const midR = r + dr;
+                            const midC = c + dc;
+                            const toR = r + dr * 2;
+                            const toC = c + dc * 2;
+                            if (toR >= 0 && toR < 8 && toC >= 0 && toC < 8) {
+                                const midP = board[midR][midC];
+                                if (midP && midP.color !== color && !board[toR][toC]) return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function executeMove(move) {
+            const piece = board[move.fromR][move.fromC];
+            board[move.toR][move.toC] = piece;
+            board[move.fromR][move.fromC] = null;
+
+            if (move.jump) {
+                board[move.capturedR][move.capturedC] = null;
+                playSound(300);
+            } else {
+                playSound(400);
+            }
+
+            // Promoção a Dama
+            if ((piece.color === 'white' && move.toR === 7) || (piece.color === 'red' && move.toR === 0)) {
+                piece.king = true;
+            }
+
+            // Verificar pulo múltiplo
+            if (move.jump) {
+                const nextJumps = getValidMoves(move.toR, move.toC).filter(m => m.jump);
+                if (nextJumps.length > 0) {
+                    multiJumpPiece = { r: move.toR, c: move.toC };
+                    selectedCell = multiJumpPiece;
+                    render();
+                    return;
+                }
+            }
+
+            multiJumpPiece = null;
+            selectedCell = null;
+            turn = turn === 'red' ? 'white' : 'red';
+            checkGameOver();
+            render();
+        }
+
+        function checkGameOver() {
+            let redExists = false;
+            let whiteExists = false;
+            let redCanMove = false;
+            let whiteCanMove = false;
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (p) {
+                        if (p.color === 'red') {
+                            redExists = true;
+                            if (getValidMoves(r, c).length > 0) redCanMove = true;
+                        } else {
+                            whiteExists = true;
+                            if (getValidMoves(r, c).length > 0) whiteCanMove = true;
+                        }
+                    }
+                }
+            }
+
+            if (!whiteExists || !whiteCanMove) endGame("Vermelhas Venceram!");
+            else if (!redExists || !redCanMove) endGame("Brancas Venceram!");
+        }
+
+        function endGame(msg) {
+            statusElement.innerText = msg;
+            statusElement.style.fontSize = "2rem";
+            turn = null;
+        }
+
+        // REDE (PEERJS)
+        function initPeer() {
+            peer = new Peer();
+            
+            peer.on('open', (id) => {
+                document.getElementById('my-id').innerText = id;
+                document.getElementById('peer-info').innerText = "Conectado ao servidor PeerJS";
+            });
+
+            peer.on('connection', (c) => {
+                if (conn) return; // Só um jogador
+                conn = c;
+                setupConn();
+                myColor = 'red'; // Host é sempre vermelho
+                menu.classList.add('hidden');
+                initBoard();
+            });
+
+            peer.on('error', (err) => {
+                alert("Erro: " + err.type);
+            });
+        }
+
+        function hostRoom() {
+            document.getElementById('setup-view').classList.add('hidden');
+            document.getElementById('wait-view').classList.remove('hidden');
+            initPeer();
+        }
+
+        function joinRoom() {
+            const id = document.getElementById('joinId').value;
+            if (!id) return;
+            
+            initPeer();
+            peer.on('open', () => {
+                conn = peer.connect(id);
+                setupConn();
+                myColor = 'white'; // Guest é branco
+                menu.classList.add('hidden');
+                initBoard();
+            });
+        }
+
+        function setupConn() {
+            conn.on('data', (data) => {
+                if (data.type === 'move') {
+                    executeMove(data.move);
+                }
+            });
+            conn.on('close', () => {
+                alert("Oponente desconectou.");
+                location.reload();
+            });
+        }
+
+        function syncMove(move) {
+            if (conn) {
+                conn.send({ type: 'move', move });
+            }
+        }
+
+        function copyId() {
+            const id = document.getElementById('my-id').innerText;
+            const url = window.location.href.split('?')[0] + "?room=" + id;
+            navigator.clipboard.writeText(url).then(() => {
+                alert("Link de convite copiado!");
+            });
+        }
+
+        // Auto-join por URL
+        window.onload = () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('room')) {
+                document.getElementById('joinId').value = params.get('room');
+            }
+        };
+
+    </script>
+</body>
+</html>
