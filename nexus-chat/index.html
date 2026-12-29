@@ -254,7 +254,15 @@
                 callNoFriend: "Selecione uma conversa com amigo primeiro.",
                 nameLocked: "O nome é salvo permanentemente no dispositivo.",
                 friendReqMsg: "quer adicionar você como amigo.",
-                pendingReqs: "Pedidos Pendentes"
+                pendingReqs: "Pedidos Pendentes",
+                noFriends: "Nenhum amigo adicionado",
+                friendsNow: "Amigos agora!",
+                clickToDownload: "Clique para baixar",
+                videoCall: "Chamada de Vídeo",
+                voiceCall: "Chamada de Voz",
+                namePrompt: "Por favor, digite seu nome.",
+                ownIdError: "Você não pode adicionar seu próprio ID.",
+                mediaError: "Não foi possível acessar a mídia: "
             },
             en: {
                 welcome: "Welcome to Nexus!",
@@ -282,7 +290,15 @@
                 callNoFriend: "Select a friend conversation first.",
                 nameLocked: "Name is permanently saved on this device.",
                 friendReqMsg: "wants to add you as a friend.",
-                pendingReqs: "Pending Requests"
+                pendingReqs: "Pending Requests",
+                noFriends: "No friends added",
+                friendsNow: "Friends now!",
+                clickToDownload: "Click to download",
+                videoCall: "Video Call",
+                voiceCall: "Voice Call",
+                namePrompt: "Please enter your name.",
+                ownIdError: "You cannot add your own ID.",
+                mediaError: "Could not access media: "
             },
             es: {
                 welcome: "¡Bienvenido a Nexus!",
@@ -476,9 +492,10 @@
             },
 
             async start(isAuto = false) {
+                const dict = i18nDict[this.config.lang] || i18nDict.pt;
                 if (!isAuto) {
                     const nameInput = document.getElementById('user-name').value.trim();
-                    if (!nameInput) return alert("Por favor, digite seu nome.");
+                    if (!nameInput) return alert(dict.namePrompt || "Por favor, digite seu nome.");
                     this.config.name = nameInput;
                     localStorage.setItem('nexus_name', this.config.name);
                 }
@@ -513,9 +530,11 @@
                     const callerId = call.peer.replace('NEXUS-', '');
                     const friend = this.friends[callerId];
                     const callerName = friend ? friend.name : `Usuário #${callerId}`;
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
                     
                     document.getElementById('incoming-caller-name').innerText = callerName;
-                    document.getElementById('incoming-call-type').innerText = call.options && call.options.metadata && call.options.metadata.type === 'video' ? 'Chamada de Vídeo' : 'Chamada de Voz';
+                    const isVideo = call.options && call.options.metadata && call.options.metadata.type === 'video';
+                    document.getElementById('incoming-call-type').innerText = isVideo ? (dict.videoCall || 'Chamada de Vídeo') : (dict.voiceCall || 'Chamada de Voz');
                     document.getElementById('incoming-call-modal').style.display = 'flex';
                 });
             },
@@ -558,7 +577,7 @@
                     else if (data.type === 'friend_response') {
                         const dict = i18nDict[this.config.lang] || i18nDict.pt;
                         if (data.accepted) {
-                            this.friends[data.id] = { name: data.name, lastMsg: 'Amigos agora!', unread: 0 };
+                            this.friends[data.id] = { name: data.name, lastMsg: dict.friendsNow || 'Amigos agora!', unread: 0 };
                             this.saveFriends();
                             this.renderContactList();
                             alert(`${data.name} ${dict.friendAdded}`);
@@ -614,9 +633,8 @@
             sendFriendRequest() {
                 const friendId = document.getElementById('friend-id-input').value.trim().toUpperCase();
                 if (!friendId) return;
-                if (friendId === this.config.id) return alert("Você não pode adicionar seu próprio ID.");
-
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                if (friendId === this.config.id) return alert(dict.ownIdError || "Você não pode adicionar seu próprio ID.");
                 this.connectTo(friendId, (conn) => {
                     conn.send({
                         type: 'friend_request',
@@ -632,7 +650,8 @@
                 const req = targetReq || this.pendingFriendReq;
                 if (!req) return;
                 const { id, name } = req;
-                this.friends[id] = { name, lastMsg: 'Amigos agora!', unread: 0 };
+                const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                this.friends[id] = { name, lastMsg: dict.friendsNow || 'Amigos agora!', unread: 0 };
                 this.saveFriends();
                 
                 // Remove da lista de pendentes
@@ -840,7 +859,7 @@
                                  <i class="fas fa-file-arrow-down text-2xl text-[#5865f2]"></i>
                                  <div>
                                     <div class="text-sm font-bold">${msg.fileData.name}</div>
-                                    <div class="text-xs text-gray-400">Clique para baixar</div>
+                                    <div class="text-xs text-gray-400">${i18nDict[this.config.lang]?.clickToDownload || 'Clique para baixar'}</div>
                                  </div>
                                </a>`;
                     } else {
@@ -877,13 +896,14 @@
 
                 section.classList.remove('hidden');
                 this.pendingRequests.forEach(req => {
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
                     const item = document.createElement('div');
                     item.className = "bg-[#232428] p-2 rounded flex flex-col gap-2 border border-amber-500/30";
                     item.innerHTML = `
                         <div class="text-xs font-bold truncate">${req.name} <span class="text-gray-500">#${req.id}</span></div>
                         <div class="flex gap-1">
-                            <button onclick="app.acceptFriendRequest({id:'${req.id}', name:'${req.name}'})" class="flex-1 bg-green-600 hover:bg-green-500 text-[10px] py-1 rounded text-white font-bold">ACEITAR</button>
-                            <button onclick="app.rejectFriendRequest({id:'${req.id}'})" class="flex-1 bg-red-600/80 hover:bg-red-600 text-[10px] py-1 rounded text-white font-bold">RECUSAR</button>
+                            <button onclick="app.acceptFriendRequest({id:'${req.id}', name:'${req.name}'})" class="flex-1 bg-green-600 hover:bg-green-500 text-[10px] py-1 rounded text-white font-bold uppercase">${dict.accept}</button>
+                            <button onclick="app.rejectFriendRequest({id:'${req.id}'})" class="flex-1 bg-red-600/80 hover:bg-red-600 text-[10px] py-1 rounded text-white font-bold uppercase">${dict.decline}</button>
                         </div>
                     `;
                     list.appendChild(item);
@@ -896,7 +916,8 @@
                 const ids = Object.keys(this.friends);
 
                 if (ids.length === 0) {
-                    list.innerHTML = `<div class="text-xs text-gray-500 p-2 text-center">Nenhum amigo adicionado</div>`;
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                    list.innerHTML = `<div class="text-xs text-gray-500 p-2 text-center">${dict.noFriends || 'Nenhum amigo adicionado'}</div>`;
                     return;
                 }
 
@@ -966,7 +987,8 @@
 
                     call.on('close', () => this.endCall());
                 } catch(err) {
-                    alert("Não foi possível acessar a câmera ou microfone: " + err.message);
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                    alert((dict.mediaError || "Não foi possível acessar a câmera ou microfone: ") + err.message);
                 }
             },
 
