@@ -16,10 +16,10 @@
             --discord-hover: #35373c;
         }
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; height: 100dvh; font-size: 17px; }
+        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; height: 100dvh; font-size: 16px; }
         .sidebar { background-color: var(--discord-sidebar); width: 280px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; z-index: 51; }
         .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; position: relative; z-index: 1; }
-        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 17px; min-height: 48px; max-height: 160px; scrollbar-width: none; }
+        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 16px; min-height: 44px; max-height: 160px; scrollbar-width: none; }
         .message-input::-webkit-scrollbar { display: none; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
@@ -143,11 +143,14 @@
                 <button onclick="app.cancelFile()" class="text-gray-500 hover:text-red-400"><i class="fas fa-times"></i></button>
             </div>
             <div class="flex items-center bg-[#383a40] rounded-lg px-4 gap-4" id="input-container">
-                <label class="cursor-pointer text-gray-400 hover:text-white">
-                    <i class="fas fa-circle-plus text-xl"></i>
-                    <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
-                </label>
-                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
+                <div class="flex items-center gap-2">
+                    <label class="cursor-pointer text-gray-400 hover:text-white">
+                        <i class="fas fa-circle-plus text-xl"></i>
+                        <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
+                    </label>
+                    <button onclick="app.toggleGifPicker()" class="text-gray-400 hover:text-white font-bold text-xs bg-[#2b2d31] px-1.5 py-0.5 rounded border border-white/10">GIF</button>
+                </div>
+                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
                     <i class="fas fa-paper-plane text-lg"></i>
                 </button>
@@ -476,11 +479,13 @@
             friends: JSON.parse(localStorage.getItem('nexus_friends') || '{}'), // { id: { name, lastMsg, unread } }
             chats: JSON.parse(localStorage.getItem('nexus_chats') || '{}'), // { friendId: [ { sender, text, isMe, time, isFile, data } ] }
             pendingRequests: JSON.parse(localStorage.getItem('nexus_pending_reqs') || '[]'), // [ { id, name } ]
+            outbox: JSON.parse(localStorage.getItem('nexus_outbox') || '{}'), // { friendId: [messages] }
             activeFriendId: null,
             pendingFriendReq: null,
             stagedFile: null,
             typingTimeout: null,
             ringtone: null,
+            cameraMode: 'user',
             langFlags: { pt: '🇧🇷', en: '🇺🇸', es: '🇪🇸', fr: '🇫🇷', de: '🇩🇪', it: '🇮🇹', ja: '🇯🇵' },
 
             init() {
@@ -510,10 +515,12 @@
                 window.addEventListener('popstate', (e) => {
                     if (this.activeFriendId) {
                         this.activeFriendId = null;
-                        this.renderMessages();
+                        document.getElementById('chat-input-area').classList.add('hidden');
                         document.getElementById('chat-title').innerText = 'Nexus Chat';
                         document.getElementById('btn-call-audio').classList.add('hidden');
                         document.getElementById('btn-call-video').classList.add('hidden');
+                        this.updateTitle();
+                        this.renderMessages();
                     }
                 });
             },
@@ -613,7 +620,12 @@
                 this.conns[peerId] = c;
 
                 c.on('open', () => {
-                    c.send({ type: 'handshake', name: this.config.name, id: this.config.id });
+                    c.send({ type: 'handshake', name: this.config.name, id: this.config.id, lang: this.config.lang });
+                    if (this.outbox[peerId]) {
+                        this.outbox[peerId].forEach(msg => c.send(msg));
+                        delete this.outbox[peerId];
+                        localStorage.setItem('nexus_outbox', JSON.stringify(this.outbox));
+                    }
                     if (onOpenCallback) onOpenCallback(c);
                 });
 
@@ -621,9 +633,21 @@
                     if (data.type === 'typing') {
                         this.showRemoteTyping(peerId, data.isTyping);
                     }
-                    else if (data.type === 'call_rejected') {
+                    else if (data.type === 'call_upgrade_request') {
+                        if (confirm(`${this.friends[peerId]?.name} quer mudar para Chamada de Vídeo. Aceitar?`)) {
+                            c.send({ type: 'call_upgrade_accepted' });
+                            this.endCall();
+                            setTimeout(() => this.startCall('video'), 500);
+                        }
+                    }
+                    else if (data.type === 'call_upgrade_accepted') {
                         this.endCall();
-                        this.showAlert("Chamada recusada pelo usuário.");
+                        setTimeout(() => this.startCall('video'), 500);
+                    }
+                    else if (data.type === 'call_rejected') {
+                        this.stopRingtone();
+                        this.endCall();
+                        this.showAlert("Chamada recusada ou encerrada.");
                     }
                     else if (data.type === 'handshake') {
                         if (this.friends[peerId]) {
@@ -776,6 +800,7 @@
                 
             this.friends[friendId].unread = 0;
             this.saveFriends();
+            this.updateTitle();
             this.renderContactList();
 
             const flag = this.langFlags[this.friends[friendId].lang] || '';
@@ -905,15 +930,23 @@
                 this.renderContactList();
                 this.renderMessages();
 
-                this.connectTo(friendId, (conn) => {
-                    conn.send({
-                        type: msgObj.isFile ? 'file' : 'text',
-                        content: msgObj.text,
-                        fileData: msgObj.fileData,
-                        name: this.config.name,
-                        lang: this.config.lang
-                    });
-                });
+                const payload = {
+                    type: msgObj.isFile ? 'file' : 'text',
+                    content: msgObj.text,
+                    fileData: msgObj.fileData,
+                    name: this.config.name,
+                    lang: this.config.lang
+                };
+
+                const conn = this.conns[friendId];
+                if (conn && conn.open) {
+                    conn.send(payload);
+                } else {
+                    if (!this.outbox[friendId]) this.outbox[friendId] = [];
+                    this.outbox[friendId].push(payload);
+                    localStorage.setItem('nexus_outbox', JSON.stringify(this.outbox));
+                    this.connectTo(friendId);
+                }
             },
 
             receiveMessage(friendId, senderName, text) {
@@ -1047,15 +1080,17 @@
 
                     const displayName = (msg.isFile && !msg.isMe) ? msg.fileData.name : msg.sender;
                     div.innerHTML = `
-                        <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-sm uppercase">
+                        <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-base uppercase">
                             ${msg.sender[0]}
                         </div>
                         <div class="flex-grow group relative">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold text-white text-sm">${displayName}</span>
-                                <span class="text-[10px] text-gray-500">${msg.time}</span>
+                                <span class="font-bold text-white text-sm hover:underline cursor-pointer">${displayName}</span>
+                                <span class="text-[11px] text-gray-500 font-medium">${msg.time}</span>
                             </div>
-                            ${contentHtml}
+                            <div class="text-[#dbdee1] text-base leading-snug break-words">
+                                ${contentHtml}
+                            </div>
                         </div>
                     `;
                     container.appendChild(div);
@@ -1188,8 +1223,7 @@
                 const content = document.getElementById('call-ui-content');
                 grid.style.display = 'flex';
                 
-                // Botão de vídeo aparece apenas na chamada de VOZ para sugerir mudar para vídeo
-                document.getElementById('btn-vid-toggle').style.display = type === 'audio' ? 'flex' : 'none';
+                document.getElementById('btn-vid-toggle').style.display = 'flex';
                 document.getElementById('btn-cam-switch').style.display = type === 'video' ? 'flex' : 'none';
 
                 const friend = this.friends[this.activeFriendId];
@@ -1261,25 +1295,37 @@
                 document.getElementById('incoming-call-modal').style.display = 'none';
             },
 
-            switchCamera() {
+            async switchCamera() {
                 if (this.localStream) {
-                    const videoTrack = this.localStream.getVideoTracks()[0];
-                    if (videoTrack) {
-                        const settings = videoTrack.getSettings();
-                        const newFacing = settings.facingMode === 'user' ? 'environment' : 'user';
-                        videoTrack.applyConstraints({ facingMode: newFacing }).catch(() => {});
-                    }
+                    this.cameraMode = this.cameraMode === 'user' ? 'environment' : 'user';
+                    this.localStream.getTracks().forEach(t => t.stop());
+                    try {
+                        const newStream = await navigator.mediaDevices.getUserMedia({ 
+                            video: { facingMode: this.cameraMode }, 
+                            audio: true 
+                        });
+                        this.localStream = newStream;
+                        document.getElementById('local-video-mini').srcObject = newStream;
+                        if (this.currentCall) {
+                            const sender = this.currentCall.peerConnection.getSenders().find(s => s.track.kind === 'video');
+                            if (sender) sender.replaceTrack(newStream.getVideoTracks()[0]);
+                        }
+                    } catch(e) { console.error(e); }
                 }
             },
 
-            toggleCamera() {
-                if (this.localStream && this.localStream.getVideoTracks()[0]) {
-                    const track = this.localStream.getVideoTracks()[0];
-                    track.enabled = !track.enabled;
-                    const btn = document.getElementById('btn-vid-toggle');
-                    btn.classList.toggle('bg-red-500');
-                    btn.innerHTML = track.enabled ? '<i class="fas fa-video"></i>' : '<i class="fas fa-video-slash"></i>';
+            async toggleCamera() {
+                if (!this.localStream || !this.localStream.getVideoTracks()[0]) {
+                    const c = this.conns[this.activeFriendId];
+                    if (c) c.send({ type: 'call_upgrade_request' });
+                    this.showToast("Solicitando ativação de vídeo...");
+                    return;
                 }
+                const track = this.localStream.getVideoTracks()[0];
+                track.enabled = !track.enabled;
+                const btn = document.getElementById('btn-vid-toggle');
+                btn.classList.toggle('bg-red-500');
+                btn.innerHTML = track.enabled ? '<i class="fas fa-video"></i>' : '<i class="fas fa-video-slash"></i>';
             },
 
             endCall() {
@@ -1311,10 +1357,7 @@
             },
 
             notify(user, msg) {
-                let totalUnread = 0;
-                Object.values(this.friends).forEach(f => totalUnread += (f.unread || 0));
-                document.title = totalUnread > 0 ? `(${totalUnread}) Nexus Chat` : 'Nexus Chat';
-                
+                this.updateTitle();
                 this.playSound();
                 this.showToast(`${user}: ${msg}`);
                 if (navigator.vibrate) navigator.vibrate(200);
@@ -1367,6 +1410,55 @@
 
             requestNotif() {
                 Notification.requestPermission();
+            },
+
+            updateTitle() {
+                let total = 0;
+                Object.values(this.friends).forEach(f => total += (f.unread || 0));
+                if (total > 0) {
+                    document.title = `● (${total}) Nexus Chat`;
+                } else {
+                    document.title = `Nexus Chat`;
+                }
+            },
+
+            toggleGifPicker() {
+                let picker = document.getElementById('gif-picker');
+                if (picker) {
+                    picker.remove();
+                    return;
+                }
+                picker = document.createElement('div');
+                picker.id = 'gif-picker';
+                picker.className = "absolute bottom-16 left-4 right-4 bg-[#2b2d31] border border-white/10 rounded-lg shadow-2xl z-50 p-3 flex flex-col gap-3";
+                picker.innerHTML = `
+                    <input type="text" id="gif-search" placeholder="Pesquisar GIFs..." class="w-full bg-[#1e1f22] p-2 rounded text-white text-sm" oninput="app.searchGifs(this.value)">
+                    <div id="gif-results" class="grid grid-cols-3 gap-2 max-h-60 overflow-y-auto custom-scrollbar"></div>
+                `;
+                document.querySelector('.chat-area').appendChild(picker);
+                this.searchGifs(''); // Trending
+            },
+
+            async searchGifs(q) {
+                const res = await fetch(`https://tenor.googleapis.com/v2/search?q=${q || 'trending'}&key=LIVDSRZRA1Z0&client_key=nexus_chat&limit=12`);
+                const data = await res.json();
+                const container = document.getElementById('gif-results');
+                if (!container) return;
+                container.innerHTML = '';
+                data.results.forEach(g => {
+                    const img = document.createElement('img');
+                    img.src = g.media_formats.tinygif.url;
+                    img.className = "w-full aspect-square object-cover rounded cursor-pointer hover:scale-105 transition";
+                    img.onclick = () => {
+                        this.finalizeSend(this.activeFriendId, {
+                            id: Date.now(), sender: this.config.name, text: '', isMe: true, isFile: true,
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                            fileData: { name: 'GIF', fileType: 'image/gif', content: g.media_formats.gif.url }
+                        });
+                        document.getElementById('gif-picker').remove();
+                    };
+                    container.appendChild(img);
+                });
             },
 
             copyInvite() {
