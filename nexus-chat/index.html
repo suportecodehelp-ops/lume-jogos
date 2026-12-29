@@ -17,8 +17,8 @@
         }
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
         body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; height: 100dvh; font-size: 17px; }
-        .sidebar { background-color: var(--discord-sidebar); width: 280px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
-        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; position: relative; }
+        .sidebar { background-color: var(--discord-sidebar); width: 280px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; z-index: 51; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; position: relative; z-index: 1; }
         .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 17px; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
@@ -501,6 +501,20 @@
                         setTimeout(() => this.openAddFriendModal(joinId), 800);
                     }
                 }
+
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && this.activeFriendId) this.closeCurrentChat();
+                });
+
+                window.addEventListener('popstate', (e) => {
+                    if (this.activeFriendId) {
+                        this.activeFriendId = null;
+                        this.renderMessages();
+                        document.getElementById('chat-title').innerText = 'Nexus Chat';
+                        document.getElementById('btn-call-audio').classList.add('hidden');
+                        document.getElementById('btn-call-video').classList.add('hidden');
+                    }
+                });
             },
 
             applyLanguage(lang) {
@@ -751,6 +765,9 @@
             },
 
             openChat(friendId) {
+                if (this.activeFriendId !== friendId) {
+                    history.pushState({ chat: friendId }, '');
+                }
                 this.activeFriendId = friendId;
                 if (!this.friends[friendId]) return;
                 
@@ -770,6 +787,7 @@
             },
 
             closeCurrentChat() {
+                if (this.activeFriendId) history.back();
                 this.activeFriendId = null;
                 document.getElementById('chat-title').innerText = 'Nexus Chat';
                 document.getElementById('chat-messages').innerHTML = `
@@ -940,21 +958,22 @@
                 reader.readAsDataURL(file);
             },
 
-            receiveFile(friendId, senderName, fileData) {
+            receiveFile(friendId, senderName, data) {
                 if (!this.friends[friendId]) {
-                    this.friends[friendId] = { name: senderName, lastMsg: `[Arquivo] ${fileData.name}`, unread: 0 };
+                    this.friends[friendId] = { name: senderName, lastMsg: `[Arquivo] ${data.fileData.name}`, unread: 0 };
                 }
 
                 const msgObj = {
                     sender: senderName,
+                    text: data.content || '',
                     isFile: true,
-                    fileData: fileData,
+                    fileData: data.fileData,
                     isMe: false,
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 };
 
                 this.addMessageToStore(friendId, msgObj);
-                this.friends[friendId].lastMsg = `[Arquivo] ${fileData.name}`;
+                this.friends[friendId].lastMsg = (data.content ? data.content + ' ' : '') + `[Arquivo] ${data.fileData.name}`;
 
                 if (this.activeFriendId !== friendId) {
                     this.friends[friendId].unread = (this.friends[friendId].unread || 0) + 1;
@@ -1021,7 +1040,9 @@
                     container.appendChild(div);
                 });
 
-                container.scrollTop = container.scrollHeight;
+                setTimeout(() => {
+                    container.scrollTop = container.scrollHeight;
+                }, 50);
             },
 
             renderPendingRequests() {
