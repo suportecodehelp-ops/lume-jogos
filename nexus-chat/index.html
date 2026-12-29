@@ -24,10 +24,10 @@
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
         #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #111214; z-index: 100; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
-        .call-ui { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; height: 100%; }
-        .remote-stream-container { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16/9; background: #000; border-radius: 16px; overflow: hidden; display: flex; items-center; justify-center; }
-        .local-stream-mini { position: absolute; bottom: 20px; right: 20px; width: 150px; aspect-ratio: 16/9; background: #222; border-radius: 8px; border: 2px solid var(--discord-accent); z-index: 10; transform: scaleX(-1); object-fit: cover; }
-        .voice-avatar { width: 150px; height: 150px; border-radius: 50%; background: var(--discord-accent); display: flex; items-center; justify-center; font-size: 60px; color: white; border: 4px solid #fff; box-shadow: 0 0 20px rgba(88,101,242,0.4); }
+        .call-ui { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; width: 100%; height: 100%; }
+        .remote-stream-container { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16/9; background: #000; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .local-stream-mini { position: absolute; bottom: 20px; right: 20px; width: 120px; aspect-ratio: 16/9; background: #222; border-radius: 8px; border: 2px solid var(--discord-accent); z-index: 10; transform: scaleX(-1); object-fit: cover; }
+        .voice-avatar { width: 150px; height: 150px; border-radius: 50%; background: var(--discord-accent); display: flex; align-items: center; justify-content: center; font-size: 60px; color: white; border: 4px solid #fff; box-shadow: 0 0 20px rgba(88,101,242,0.4); }
         video { width: 100%; height: 100%; object-fit: cover; }
         .zoom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
         .zoom-modal.active { display: flex; }
@@ -584,13 +584,14 @@
 
                 this.peer.on('call', (call) => {
                     this.incomingCall = call;
+                    this.playSound('calling');
                     const callerId = call.peer.replace('NEXUS-', '');
                     const friend = this.friends[callerId];
                     const callerName = friend ? friend.name : `Usuário #${callerId}`;
                     const dict = i18nDict[this.config.lang] || i18nDict.pt;
                     
                     document.getElementById('incoming-caller-name').innerText = callerName;
-                    const isVideo = call.options && call.options.metadata && call.options.metadata.type === 'video';
+                    const isVideo = call.metadata && call.metadata.type === 'video';
                     document.getElementById('incoming-call-type').innerText = isVideo ? (dict.videoCall || 'Chamada de Vídeo') : (dict.voiceCall || 'Chamada de Voz');
                     document.getElementById('incoming-call-modal').style.display = 'flex';
                 });
@@ -1175,6 +1176,7 @@
                         this.updateRemoteStream(remoteStream, type);
                     });
                     call.on('close', () => this.endCall());
+                    call.on('error', () => this.endCall());
                 } catch(err) {
                     this.stopRingtone();
                     this.showAlert("Erro ao iniciar chamada: " + err.message);
@@ -1185,7 +1187,9 @@
                 const grid = document.getElementById('video-grid');
                 const content = document.getElementById('call-ui-content');
                 grid.style.display = 'flex';
-                document.getElementById('btn-vid-toggle').style.display = type === 'video' ? 'flex' : 'none';
+                
+                // Botão de vídeo aparece apenas na chamada de VOZ para sugerir mudar para vídeo
+                document.getElementById('btn-vid-toggle').style.display = type === 'audio' ? 'flex' : 'none';
                 document.getElementById('btn-cam-switch').style.display = type === 'video' ? 'flex' : 'none';
 
                 const friend = this.friends[this.activeFriendId];
@@ -1194,19 +1198,26 @@
                         ${type === 'audio' ? `<div class="voice-avatar">${friend?.name[0].toUpperCase() || '?'}</div>` : '<video id="remote-video" autoplay playsinline></video>'}
                         <video id="local-video-mini" class="local-stream-mini" autoplay playsinline muted></video>
                     </div>
-                    <div class="text-white text-center">
+                    <div class="text-white text-center mt-4">
                         <div class="text-2xl font-bold">${friend?.name || 'Usuário'}</div>
-                        <div class="text-gray-400">Chamada de ${type === 'video' ? 'Vídeo' : 'Voz'}...</div>
+                        <div class="text-gray-400" id="call-status">Chamada de ${type === 'video' ? 'Vídeo' : 'Voz'}...</div>
                     </div>
                 `;
                 const localMini = document.getElementById('local-video-mini');
-                localMini.srcObject = this.localStream;
+                if (localMini) localMini.srcObject = this.localStream;
             },
 
             updateRemoteStream(stream, type) {
+                const status = document.getElementById('call-status');
+                if (status) status.innerText = "Em chamada";
+                
                 if (type === 'video') {
                     const video = document.getElementById('remote-video');
                     if (video) video.srcObject = stream;
+                } else {
+                    const audio = document.createElement('audio');
+                    audio.autoplay = true;
+                    audio.srcObject = stream;
                 }
             },
 
@@ -1233,6 +1244,7 @@
                     this.currentCall = this.incomingCall;
                     this.currentCall.on('stream', remoteStream => this.updateRemoteStream(remoteStream, isVideo ? 'video' : 'audio'));
                     this.currentCall.on('close', () => this.endCall());
+                    this.currentCall.on('error', () => this.endCall());
                 } catch(err) {
                     this.showAlert("Erro ao atender: " + err.message);
                 }
@@ -1241,8 +1253,10 @@
             rejectCall() {
                 this.stopRingtone();
                 if (this.incomingCall) {
-                    this.connectTo(this.incomingCall.peer.replace('NEXUS-', ''), (c) => c.send({ type: 'call_rejected' }));
+                    const peerId = this.incomingCall.peer.replace('NEXUS-', '');
+                    this.connectTo(peerId, (c) => c.send({ type: 'call_rejected' }));
                     this.incomingCall.close();
+                    this.incomingCall = null;
                 }
                 document.getElementById('incoming-call-modal').style.display = 'none';
             },
@@ -1251,48 +1265,48 @@
                 if (this.localStream) {
                     const videoTrack = this.localStream.getVideoTracks()[0];
                     if (videoTrack) {
-                        const currentFacing = videoTrack.getSettings().facingMode;
-                        const newFacing = currentFacing === 'user' ? 'environment' : 'user';
-                        videoTrack.applyConstraints({ facingMode: newFacing });
+                        const settings = videoTrack.getSettings();
+                        const newFacing = settings.facingMode === 'user' ? 'environment' : 'user';
+                        videoTrack.applyConstraints({ facingMode: newFacing }).catch(() => {});
                     }
                 }
             },
 
-            rejectCall() {
-                if (this.incomingCall) {
-                    this.incomingCall.close();
-                    this.incomingCall = null;
+            toggleCamera() {
+                if (this.localStream && this.localStream.getVideoTracks()[0]) {
+                    const track = this.localStream.getVideoTracks()[0];
+                    track.enabled = !track.enabled;
+                    const btn = document.getElementById('btn-vid-toggle');
+                    btn.classList.toggle('bg-red-500');
+                    btn.innerHTML = track.enabled ? '<i class="fas fa-video"></i>' : '<i class="fas fa-video-slash"></i>';
                 }
-                document.getElementById('incoming-call-modal').style.display = 'none';
-            },
-
-            addVideoStream(video, stream) {
-                video.srcObject = stream;
-                video.autoplay = true;
-                video.playsInline = true;
-                video.addEventListener('loadedmetadata', () => video.play());
-                document.getElementById('video-grid').appendChild(video);
             },
 
             endCall() {
-                if (this.currentCall) this.currentCall.close();
-                if (this.localStream) this.localStream.getTracks().forEach(t => t.stop());
+                this.stopRingtone();
+                if (this.currentCall) {
+                    this.currentCall.close();
+                    this.currentCall = null;
+                }
+                if (this.localStream) {
+                    this.localStream.getTracks().forEach(t => t.stop());
+                    this.localStream = null;
+                }
                 
-                const grid = document.getElementById('video-grid');
-                grid.innerHTML = `
-                    <div class="absolute top-4 right-4 z-[110] flex gap-2">
-                        <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full text-white"><i class="fas fa-microphone"></i></button>
-                        <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full text-white"><i class="fas fa-phone-slash"></i></button>
-                    </div>
-                `;
-                grid.style.display = 'none';
+                document.getElementById('video-grid').style.display = 'none';
+                document.getElementById('btn-mic').classList.remove('bg-red-500');
+                document.getElementById('btn-mic').innerHTML = '<i class="fas fa-microphone"></i>';
+                document.getElementById('btn-vid-toggle').classList.remove('bg-red-500');
+                document.getElementById('btn-vid-toggle').innerHTML = '<i class="fas fa-video"></i>';
             },
 
             toggleMic() {
                 if (this.localStream && this.localStream.getAudioTracks()[0]) {
                     const track = this.localStream.getAudioTracks()[0];
                     track.enabled = !track.enabled;
-                    document.getElementById('btn-mic').classList.toggle('bg-red-500');
+                    const btn = document.getElementById('btn-mic');
+                    btn.classList.toggle('bg-red-500');
+                    btn.innerHTML = track.enabled ? '<i class="fas fa-microphone"></i>' : '<i class="fas fa-microphone-slash"></i>';
                 }
             },
 
