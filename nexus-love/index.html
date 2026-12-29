@@ -210,26 +210,10 @@
         }
 
         .cell:hover { background: #e0e0e0; }
-
-        #notification-badge {
-            position: absolute;
-            top: -5px;
-            right: -5px;
-            background: red;
-            color: white;
-            border-radius: 50%;
-            width: 18px;
-            height: 18px;
-            font-size: 10px;
-            display: none;
-            align-items: center;
-            justify-content: center;
-        }
     </style>
 </head>
 <body>
 
-    <!-- Tela de Configuração Inicial -->
     <div id="setup-screen">
         <div class="glass-card">
             <h1>❤️ Nexus Love</h1>
@@ -249,7 +233,6 @@
         </div>
     </div>
 
-    <!-- Interface do Chat -->
     <div id="chat-container">
         <header>
             <div>
@@ -267,8 +250,7 @@
         <div id="emoji-shelf">
             <button class="emoji-btn" onclick="addEmoji('❤️')">❤️</button>
             <button class="emoji-btn" onclick="addEmoji('🥰')">🥰</button>
-            <button class="emoji-btn" onclick="addEmoji('😘')">😘</button>
-            <button class="emoji-btn" onclick="addEmoji('✨')">✨</button>
+            <button class="emoji-btn" onclick="addEmoji('😘')">😘</button>            <button class="emoji-btn" onclick="addEmoji('✨')">✨</button>
             <button class="emoji-btn" onclick="addEmoji('🌸')">🌸</button>
             <button class="emoji-btn" onclick="addEmoji('💍')">💍</button>
         </div>
@@ -280,7 +262,6 @@
         </div>
     </div>
 
-    <!-- Jogo da Velha Overlay -->
     <div id="game-overlay">
         <div style="text-align: center;">
             <h2 style="color: white; margin-bottom: 10px;">Jogo da Velha</h2>
@@ -312,7 +293,6 @@
         let myTurn = false;
         let mySymbol = 'X';
 
-        // Sons Procedurais
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playSound(type) {
             const osc = audioCtx.createOscillator();
@@ -334,7 +314,6 @@
             osc.stop(audioCtx.currentTime + 0.1);
         }
 
-        // Inicialização
         function initPeer() {
             return new Promise((resolve) => {
                 peer = new Peer();
@@ -356,10 +335,7 @@
             document.getElementById('status-text').innerText = "Iniciando servidor...";
             await initPeer();
             
-            const inviteLink = window.location.href.split('?')[0] + "?join=" + myId;
             document.getElementById('status-text').innerHTML = `Aguardando conexão...<br><small style="font-size:10px">${myId}</small>`;
-            
-            // Se o link já tem o ID (ao abrir pelo convite)
             checkUrlParams();
         }
 
@@ -379,7 +355,6 @@
         function handleConnection(connection) {
             conn = connection;
             conn.on('open', () => {
-                // Enviar handshake inicial
                 conn.send({ 
                     type: 'handshake', 
                     name: myName, 
@@ -413,7 +388,6 @@
             });
         }
 
-        // Chat e Tradução
         async function sendMessage() {
             const input = document.getElementById('message-input');
             const text = input.value.trim();
@@ -422,7 +396,6 @@
             input.value = '';
             playSound('sent');
 
-            // Traduzir para o parceiro antes de enviar
             let translated = text;
             try {
                 const targetLanguageName = partnerLang === 'en-US' ? 'English' : 'Portuguese';
@@ -459,7 +432,6 @@
             const div = document.createElement('div');
             div.className = `msg ${side}`;
             
-            // Se as línguas forem diferentes, mostra a tradução
             const showTranslation = myLang !== partnerLang;
 
             div.innerHTML = `
@@ -471,7 +443,6 @@
             container.scrollTop = container.scrollHeight;
         }
 
-        // Utilitários
         function addEmoji(emoji) {
             const input = document.getElementById('message-input');
             input.value += emoji;
@@ -497,7 +468,6 @@
             }
         }
 
-        // Jogo da Velha Online
         function toggleGame() {
             const overlay = document.getElementById('game-overlay');
             overlay.style.display = overlay.style.display === 'flex' ? 'none' : 'flex';
@@ -522,7 +492,6 @@
             } else if (data.action === 'reset') {
                 gameState = Array(9).fill(null);
                 updateBoard();
-                myTurn = (mySymbol === 'O'); // Quem não reiniciou começa? Ou lógica fixa
             }
         }
 
@@ -537,7 +506,7 @@
         function resetGame() {
             gameState = Array(9).fill(null);
             updateBoard();
-            conn.send({ type: 'game', action: 'reset' });
+            if(conn) conn.send({ type: 'game', action: 'reset' });
         }
 
         function checkWinner() {
@@ -550,20 +519,7 @@
             }
         }
 
-        // Início
         checkUrlParams();
-        // Definir quem começa o jogo (Host é X, Guest é O)
-        peer && peer.on('open', () => {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('join')) {
-                mySymbol = 'O';
-                myTurn = false;
-            } else {
-                mySymbol = 'X';
-                myTurn = true;
-            }
-        });
-
     </script>
 </body>
 </html>
