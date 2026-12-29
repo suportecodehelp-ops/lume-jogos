@@ -19,7 +19,8 @@
         body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; height: 100dvh; font-size: 17px; }
         .sidebar { background-color: var(--discord-sidebar); width: 280px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; z-index: 51; }
         .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; position: relative; z-index: 1; }
-        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 17px; }
+        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 12px 16px; width: 100%; font-size: 17px; min-height: 48px; max-height: 160px; scrollbar-width: none; }
+        .message-input::-webkit-scrollbar { display: none; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
         #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #111214; z-index: 100; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
@@ -146,7 +147,7 @@
                     <i class="fas fa-circle-plus text-xl"></i>
                     <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
                 </label>
-                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3 bg-transparent resize-none h-12" onkeydown="app.handleKeydown(event)" oninput="app.broadcastTyping()"></textarea>
+                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
                     <i class="fas fa-paper-plane text-lg"></i>
                 </button>
@@ -597,11 +598,12 @@
 
             connectTo(targetId, callback) {
                 const fullId = targetId.startsWith('NEXUS-') ? targetId : 'NEXUS-' + targetId;
-                if (this.conns[targetId] && this.conns[targetId].open) {
-                    if (callback) callback(this.conns[targetId]);
+                const existing = this.conns[targetId];
+                if (existing && existing.open) {
+                    if (callback) callback(existing);
                     return;
                 }
-                const c = this.peer.connect(fullId);
+                const c = this.peer.connect(fullId, { reliable: true });
                 this.setupConnection(c, callback);
             },
 
@@ -813,13 +815,25 @@
                 }
             },
 
+            adjustInputHeight() {
+                const input = document.getElementById('msg-input');
+                input.style.height = '48px';
+                const nextHeight = Math.min(input.scrollHeight, 160);
+                input.style.height = nextHeight + 'px';
+                input.style.overflowY = input.scrollHeight > 160 ? 'auto' : 'hidden';
+            },
+
             broadcastTyping() {
                 if (!this.activeFriendId) return;
-                this.connectTo(this.activeFriendId, (c) => c.send({ type: 'typing', isTyping: true }));
+                const conn = this.conns[this.activeFriendId];
+                if (conn && conn.open) conn.send({ type: 'typing', isTyping: true });
+                else this.connectTo(this.activeFriendId, (c) => c.send({ type: 'typing', isTyping: true }));
+                
                 clearTimeout(this.typingTimeout);
                 this.typingTimeout = setTimeout(() => {
-                    this.connectTo(this.activeFriendId, (c) => c.send({ type: 'typing', isTyping: false }));
-                }, 3000);
+                    const c = this.conns[this.activeFriendId];
+                    if (c && c.open) c.send({ type: 'typing', isTyping: false });
+                }, 2000);
             },
 
             showRemoteTyping(id, isTyping) {
@@ -874,7 +888,7 @@
                     this.finalizeSend(friendId, msgObj);
                 }
                 input.value = '';
-                input.style.height = '48px';
+                this.adjustInputHeight();
             },
 
             finalizeSend(friendId, msgObj) {
