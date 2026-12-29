@@ -1,4 +1,3 @@
-ARQUIVO: index.html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -22,8 +21,12 @@ ARQUIVO: index.html
         .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
-        #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; padding: 20px; place-items: center; }
-        video { width: 100%; max-width: 600px; border-radius: 12px; background: #000; transform: scaleX(-1); }
+        #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; padding: 20px; place-items: center; }
+        video { width: 100%; max-width: 500px; border-radius: 12px; background: #000; }
+        video.local-video { transform: scaleX(-1); }
+        .zoom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
+        .zoom-modal.active { display: flex; }
+        .zoom-img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .mobile-overlay { display: none; }
         @media (max-width: 768px) {
             .sidebar { position: fixed; left: -260px; transition: 0.3s; z-index: 50; }
@@ -40,17 +43,24 @@ ARQUIVO: index.html
     <div id="setup-screen" class="fixed inset-0 bg-[#313338] z-[100] flex items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
             <h1 class="text-3xl font-bold mb-6 text-white">Nexus Chat</h1>
-            <input id="user-name" type="text" placeholder="Seu Nome" class="w-full bg-[#1e1f22] p-3 rounded mb-4 text-white">
-            <select id="user-lang" class="w-full bg-[#1e1f22] p-3 rounded mb-6 text-white">
-                <option value="pt">Português (Brasil)</option>
-                <option value="en">English (USA)</option>
-                <option value="es">Español</option>
-                <option value="fr">Français</option>
-                <option value="de">Deutsch</option>
-                <option value="it">Italiano</option>
-                <option value="ja">日本語</option>
-            </select>
-            <button onclick="app.start()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-3 rounded font-bold transition">ENTRAR</button>
+            <div class="mb-4 text-left">
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase" data-i18n="yourName">Seu Nome</label>
+                <input id="user-name" type="text" placeholder="Seu Nome" class="w-full bg-[#1e1f22] p-3 rounded text-white">
+                <p id="name-locked-hint" class="text-xs text-amber-400 mt-1 hidden" data-i18n="nameLocked">O nome é salvo permanentemente no dispositivo.</p>
+            </div>
+            <div class="mb-6 text-left">
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase" data-i18n="selectLang">Idioma do App</label>
+                <select id="user-lang" class="w-full bg-[#1e1f22] p-3 rounded text-white">
+                    <option value="pt">Português (Brasil)</option>
+                    <option value="en">English (USA)</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="it">Italiano</option>
+                    <option value="ja">日本語</option>
+                </select>
+            </div>
+            <button onclick="app.start()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-3 rounded font-bold transition" data-i18n="enter">ENTRAR</button>
         </div>
     </div>
 
@@ -63,10 +73,15 @@ ARQUIVO: index.html
         </div>
         
         <div class="p-3">
-            <button onclick="app.copyInvite()" class="w-full bg-[#5865f2] text-sm py-2 rounded mb-4 hover:bg-[#4752c4] transition">
-                <i class="fas fa-user-plus mr-2"></i>Convidar Amigo
-            </button>
-            <div class="text-xs font-bold text-gray-400 mb-2 uppercase">Mensagens Diretas</div>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <button onclick="app.openAddFriendModal()" class="bg-[#5865f2] text-xs font-bold py-2.5 px-2 rounded hover:bg-[#4752c4] transition flex items-center justify-center gap-1.5 text-white">
+                    <i class="fas fa-user-plus"></i><span data-i18n="addFriend">Add Amigo</span>
+                </button>
+                <button onclick="app.copyInvite()" class="bg-[#35373c] text-xs font-bold py-2.5 px-2 rounded hover:bg-[#4b4d54] transition flex items-center justify-center gap-1.5 text-white">
+                    <i class="fas fa-copy"></i><span data-i18n="copyId">Meu ID</span>
+                </button>
+            </div>
+            <div class="text-xs font-bold text-gray-400 mb-2 uppercase" data-i18n="directMessages">Mensagens Diretas</div>
             <div id="contact-list" class="space-y-1"></div>
         </div>
 
@@ -98,56 +113,364 @@ ARQUIVO: index.html
         </header>
 
         <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-4">
-            <div class="text-center py-10 opacity-50">
+            <div class="text-center py-10 opacity-50" id="empty-chat-state">
                 <i class="fas fa-comments text-5xl mb-4"></i>
-                <p>Bem-vindo ao Nexus!</p>
-                <p class="text-sm">Envie seu link para alguém começar.</p>
+                <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
+                <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
             </div>
         </div>
 
         <div class="p-4">
             <div class="flex items-center bg-[#383a40] rounded-lg px-4 gap-4">
                 <label class="cursor-pointer text-gray-400 hover:text-white">
-                    <i class="fas fa-circle-plus"></i>
+                    <i class="fas fa-circle-plus text-xl"></i>
                     <input type="file" id="file-input" class="hidden" onchange="app.handleFile(this)">
                 </label>
-                <input type="text" id="msg-input" placeholder="Conversar em #Nexus" class="message-input py-3" onkeypress="if(event.key==='Enter') app.send()">
-                <div class="flex gap-3 text-gray-400">
-                    <button class="hover:text-white"><i class="fas fa-gift"></i></button>
-                    <button class="hover:text-white"><i class="fas fa-face-smile"></i></button>
-                </div>
+                <input type="text" id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-3" onkeypress="if(event.key==='Enter') app.send()">
+                <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
+                    <i class="fas fa-paper-plane text-lg"></i>
+                </button>
             </div>
         </div>
     </main>
 
     <div id="video-grid">
         <div class="absolute top-4 right-4 z-[110] flex gap-2">
-            <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full"><i class="fas fa-microphone"></i></button>
-            <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full"><i class="fas fa-phone-slash"></i></button>
+            <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full text-white"><i class="fas fa-microphone"></i></button>
+            <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full text-white"><i class="fas fa-phone-slash"></i></button>
         </div>
     </div>
 
+    <!-- Modal Configurações -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/70 z-[110] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm">
+            <h3 class="text-xl font-bold mb-4 text-white" data-i18n="settingsTitle">Configurações</h3>
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase" data-i18n="yourName">Seu Nome (Salvo)</label>
+                <input id="settings-name-display" type="text" disabled class="w-full bg-[#1e1f22] p-2.5 rounded text-gray-400 cursor-not-allowed">
+            </div>
+            <div class="mb-6">
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase" data-i18n="selectLang">Idioma do App</label>
+                <select id="settings-lang-select" onchange="app.changeLanguage(this.value)" class="w-full bg-[#1e1f22] p-2.5 rounded text-white">
+                    <option value="pt">Português (Brasil)</option>
+                    <option value="en">English (USA)</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="it">Italiano</option>
+                    <option value="ja">日本語</option>
+                </select>
+            </div>
+            <button onclick="app.closeSettingsModal()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition" data-i18n="close">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Modal Adicionar Amigo -->
+    <div id="add-friend-modal" class="fixed inset-0 bg-black/70 z-[110] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm">
+            <h3 class="text-xl font-bold mb-3 text-white" data-i18n="addFriendTitle">Adicionar Amigo</h3>
+            <p class="text-xs text-gray-400 mb-4" data-i18n="addFriendDesc">Digite o ID único do usuário para enviar o pedido de amizade:</p>
+            <input id="friend-id-input" type="text" placeholder="Ex: UX04O6" class="w-full bg-[#1e1f22] p-2.5 rounded mb-4 text-white uppercase">
+            <div class="flex gap-2">
+                <button onclick="app.closeAddFriendModal()" class="w-1/2 bg-[#383a40] text-gray-300 p-2 rounded font-bold hover:bg-[#404249]" data-i18n="cancel">Cancelar</button>
+                <button onclick="app.sendFriendRequest()" class="w-1/2 bg-[#5865f2] text-white p-2 rounded font-bold hover:bg-[#4752c4]" data-i18n="sendReq">Enviar Pedido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Receber Pedido de Amizade -->
+    <div id="friend-req-modal" class="fixed inset-0 bg-black/70 z-[120] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm text-center">
+            <i class="fas fa-user-clock text-4xl text-[#5865f2] mb-3"></i>
+            <h3 class="text-xl font-bold text-white mb-2" data-i18n="friendReqTitle">Pedido de Amizade</h3>
+            <p id="friend-req-text" class="text-sm text-gray-300 mb-6"></p>
+            <div class="flex gap-3">
+                <button onclick="app.rejectFriendRequest()" class="w-1/2 bg-red-600/80 hover:bg-red-600 text-white p-2.5 rounded font-bold" data-i18n="decline">Recusar</button>
+                <button onclick="app.acceptFriendRequest()" class="w-1/2 bg-green-600 hover:bg-green-500 text-white p-2.5 rounded font-bold" data-i18n="accept">Aceitar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Chamada Recebida -->
+    <div id="incoming-call-modal" class="fixed inset-0 bg-black/80 z-[150] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-6 rounded-xl w-full max-w-sm text-center shadow-2xl border border-[#5865f2]">
+            <div class="w-16 h-16 bg-[#5865f2] rounded-full flex items-center justify-center text-2xl font-bold text-white mx-auto mb-4 animate-bounce">
+                <i class="fas fa-phone-volume"></i>
+            </div>
+            <h3 class="text-xl font-bold text-white mb-1" id="incoming-caller-name">Chamada Recebida</h3>
+            <p class="text-xs text-gray-400 mb-6" id="incoming-call-type">Chamada de Voz/Vídeo</p>
+            <div class="flex gap-4">
+                <button onclick="app.rejectCall()" class="w-1/2 bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-phone-slash"></i> <span data-i18n="decline">Recusar</span>
+                </button>
+                <button onclick="app.answerCall()" class="w-1/2 bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-phone"></i> <span data-i18n="accept">Aceitar</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Zoom Imagem -->
+    <div id="image-zoom-modal" class="zoom-modal" onclick="app.closeImageZoom()">
+        <button class="absolute top-4 right-4 text-white text-3xl hover:text-gray-300 p-2" onclick="app.closeImageZoom()">
+            <i class="fas fa-times"></i>
+        </button>
+        <img id="zoomed-image" class="zoom-img" src="" onclick="event.stopPropagation()">
+    </div>
+
     <script>
+        const i18nDict = {
+            pt: {
+                welcome: "Bem-vindo ao Nexus!",
+                sendLink: "Adicione um amigo pelo ID para conversar.",
+                chatPlaceholder: "Conversar em #Nexus",
+                addFriend: "Add Amigo",
+                copyId: "Meu ID",
+                directMessages: "Mensagens Diretas",
+                settingsTitle: "Configurações",
+                yourName: "Seu Nome (Salvo)",
+                selectLang: "Idioma do App",
+                close: "Fechar",
+                addFriendTitle: "Adicionar Amigo",
+                addFriendDesc: "Digite o ID único do usuário para enviar o pedido de amizade:",
+                cancel: "Cancelar",
+                sendReq: "Enviar Pedido",
+                friendReqTitle: "Pedido de Amizade",
+                accept: "Aceitar",
+                decline: "Recusar",
+                enter: "ENTRAR",
+                idCopied: "Seu ID foi copiado!",
+                reqSent: "Pedido de amizade enviado!",
+                friendAdded: "agora é seu amigo!",
+                reqDeclined: "Pedido recusado.",
+                callNoFriend: "Selecione uma conversa com amigo primeiro.",
+                nameLocked: "O nome é salvo permanentemente no dispositivo."
+            },
+            en: {
+                welcome: "Welcome to Nexus!",
+                sendLink: "Add a friend by ID to start chatting.",
+                chatPlaceholder: "Message #Nexus",
+                addFriend: "Add Friend",
+                copyId: "My ID",
+                directMessages: "Direct Messages",
+                settingsTitle: "Settings",
+                yourName: "Your Name (Saved)",
+                selectLang: "App Language",
+                close: "Close",
+                addFriendTitle: "Add Friend",
+                addFriendDesc: "Enter user's unique ID to send friend request:",
+                cancel: "Cancel",
+                sendReq: "Send Request",
+                friendReqTitle: "Friend Request",
+                accept: "Accept",
+                decline: "Decline",
+                enter: "ENTER",
+                idCopied: "Your ID has been copied!",
+                reqSent: "Friend request sent!",
+                friendAdded: "is now your friend!",
+                reqDeclined: "Request declined.",
+                callNoFriend: "Select a friend conversation first.",
+                nameLocked: "Name is permanently saved on this device."
+            },
+            es: {
+                welcome: "¡Bienvenido a Nexus!",
+                sendLink: "Añade un amigo por ID para conversar.",
+                chatPlaceholder: "Enviar mensaje a #Nexus",
+                addFriend: "Añadir Amigo",
+                copyId: "Mi ID",
+                directMessages: "Mensajes Directos",
+                settingsTitle: "Ajustes",
+                yourName: "Tu Nombre (Guardado)",
+                selectLang: "Idioma de la App",
+                close: "Cerrar",
+                addFriendTitle: "Añadir Amigo",
+                addFriendDesc: "Introduce el ID único del usuario para enviar solicitud:",
+                cancel: "Cancelar",
+                sendReq: "Enviar Solicitud",
+                friendReqTitle: "Solicitud de Amistad",
+                accept: "Aceptar",
+                decline: "Rechazar",
+                enter: "ENTRAR",
+                idCopied: "¡Tu ID ha sido copiado!",
+                reqSent: "¡Solicitud enviada!",
+                friendAdded: "¡ahora es tu amigo!",
+                reqDeclined: "Solicitud rechazada.",
+                callNoFriend: "Selecciona una conversación con un amigo primero.",
+                nameLocked: "El nombre queda guardado en el dispositivo."
+            },
+            fr: {
+                welcome: "Bienvenue sur Nexus!",
+                sendLink: "Ajoutez un ami par ID pour discuter.",
+                chatPlaceholder: "Envoyer un message sur #Nexus",
+                addFriend: "Ajouter Ami",
+                copyId: "Mon ID",
+                directMessages: "Messages Directs",
+                settingsTitle: "Paramètres",
+                yourName: "Votre Nom (Enregistré)",
+                selectLang: "Langue de l'application",
+                close: "Fermer",
+                addFriendTitle: "Ajouter un Ami",
+                addFriendDesc: "Entrez l'ID unique de l'utilisateur:",
+                cancel: "Annuler",
+                sendReq: "Envoyer",
+                friendReqTitle: "Demande d'ami",
+                accept: "Accepter",
+                decline: "Refuser",
+                enter: "ENTRER",
+                idCopied: "Votre ID a été copié!",
+                reqSent: "Demande d'ami envoyée!",
+                friendAdded: "est maintenant votre ami!",
+                reqDeclined: "Demande refusée.",
+                callNoFriend: "Sélectionnez d'abord un ami.",
+                nameLocked: "Le nom est conservé sur l'appareil."
+            },
+            de: {
+                welcome: "Willkommen bei Nexus!",
+                sendLink: "Füge einen Freund per ID hinzu, um zu chatten.",
+                chatPlaceholder: "Nachricht an #Nexus",
+                addFriend: "Freund zufügen",
+                copyId: "Meine ID",
+                directMessages: "Direktnachrichten",
+                settingsTitle: "Einstellungen",
+                yourName: "Dein Name (Gespeichert)",
+                selectLang: "App-Sprache",
+                close: "Schließen",
+                addFriendTitle: "Freund hinzufügen",
+                addFriendDesc: "Gib die eindeutige ID des Benutzers ein:",
+                cancel: "Abbrechen",
+                sendReq: "Senden",
+                friendReqTitle: "Freundschaftsanfrage",
+                accept: "Annehmen",
+                decline: "Ablehnen",
+                enter: "BETRETEN",
+                idCopied: "Deine ID wurde kopiert!",
+                reqSent: "Anfrage gesendet!",
+                friendAdded: "ist jetzt dein Freund!",
+                reqDeclined: "Anfrage abgelehnt.",
+                callNoFriend: "Wähle zuerst einen Freund aus.",
+                nameLocked: "Name wird dauerhaft gespeichert."
+            },
+            it: {
+                welcome: "Benvenuto su Nexus!",
+                sendLink: "Aggiungi un amico tramite ID per chattare.",
+                chatPlaceholder: "Messaggio in #Nexus",
+                addFriend: "Aggiungi Amico",
+                copyId: "Il mio ID",
+                directMessages: "Messaggi Diretti",
+                settingsTitle: "Impostazioni",
+                yourName: "Il tuo nome (Salvato)",
+                selectLang: "Lingua App",
+                close: "Chiudi",
+                addFriendTitle: "Aggiungi Amico",
+                addFriendDesc: "Inserisci l'ID univoco dell'utente:",
+                cancel: "Annulla",
+                sendReq: "Invia",
+                friendReqTitle: "Richiesta di Amicizia",
+                accept: "Accetta",
+                decline: "Rifiuta",
+                enter: "ENTRA",
+                idCopied: "Il tuo ID è stato copiato!",
+                reqSent: "Richiesta inviata!",
+                friendAdded: "è ora tuo amico!",
+                reqDeclined: "Richiesta rifiutata.",
+                callNoFriend: "Seleziona prima una conversazione.",
+                nameLocked: "Il nome è salvato sul dispositivo."
+            },
+            ja: {
+                welcome: "Nexusへようこそ！",
+                sendLink: "IDで友達を追加してチャットを開始しましょう。",
+                chatPlaceholder: "#Nexus にメッセージを送信",
+                addFriend: "友達追加",
+                copyId: "マイID",
+                directMessages: "ダイレクトメッセージ",
+                settingsTitle: "設定",
+                yourName: "お名前（保存済み）",
+                selectLang: "アプリ言語",
+                close: "閉じる",
+                addFriendTitle: "友達を追加",
+                addFriendDesc: "ユーザーの固有IDを入力してください:",
+                cancel: "キャンセル",
+                sendReq: "送信",
+                friendReqTitle: "友達リクエスト",
+                accept: "承認",
+                decline: "拒否",
+                enter: "入る",
+                idCopied: "IDがコピーされました！",
+                reqSent: "リクエストを送信しました！",
+                friendAdded: "が友達になりました！",
+                reqDeclined: "リクエストを拒否しました。",
+                callNoFriend: "最初に友達を選択してください。",
+                nameLocked: "名前は端末に保存されます。"
+            }
+        };
+
         const app = {
             peer: null,
-            conn: null,
+            conns: {}, // peerId -> connection
             currentCall: null,
-            myId: null,
+            incomingCall: null,
             localStream: null,
             config: {
-                name: '',
-                lang: 'pt',
+                name: localStorage.getItem('nexus_name') || '',
+                lang: localStorage.getItem('nexus_lang') || 'pt',
                 id: localStorage.getItem('nexus_id') || Math.random().toString(36).substr(2, 6).toUpperCase()
             },
-            unread: 0,
-            activePeer: null,
+            friends: JSON.parse(localStorage.getItem('nexus_friends') || '{}'), // { id: { name, lastMsg, unread } }
+            chats: JSON.parse(localStorage.getItem('nexus_chats') || '{}'), // { friendId: [ { sender, text, isMe, time, isFile, data } ] }
+            activeFriendId: null,
+            pendingFriendReq: null,
 
-            async start() {
-                this.config.name = document.getElementById('user-name').value || 'Explorador';
-                this.config.lang = document.getElementById('user-lang').value;
+            init() {
                 localStorage.setItem('nexus_id', this.config.id);
-                localStorage.setItem('nexus_name', this.config.name);
+                if (this.config.name) {
+                    document.getElementById('user-name').value = this.config.name;
+                    document.getElementById('user-name').disabled = true;
+                    document.getElementById('name-locked-hint').classList.remove('hidden');
+                }
+                document.getElementById('user-lang').value = this.config.lang;
+                this.applyLanguage(this.config.lang);
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const joinId = urlParams.get('peer');
+
+                if (this.config.name) {
+                    this.start(true);
+                    if (joinId && joinId !== this.config.id) {
+                        setTimeout(() => this.openAddFriendModal(joinId), 800);
+                    }
+                }
+            },
+
+            applyLanguage(lang) {
+                this.config.lang = lang;
+                localStorage.setItem('nexus_lang', lang);
+                const dict = i18nDict[lang] || i18nDict.pt;
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    if (dict[key]) el.innerText = dict[key];
+                });
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                    const key = el.getAttribute('data-i18n-placeholder');
+                    if (dict[key]) el.placeholder = dict[key];
+                });
+                document.getElementById('settings-lang-select').value = lang;
+            },
+
+            changeLanguage(lang) {
+                this.applyLanguage(lang);
+            },
+
+            async start(isAuto = false) {
+                if (!isAuto) {
+                    const nameInput = document.getElementById('user-name').value.trim();
+                    if (!nameInput) return alert("Por favor, digite seu nome.");
+                    this.config.name = nameInput;
+                    localStorage.setItem('nexus_name', this.config.name);
+                }
+
+                this.config.lang = document.getElementById('user-lang').value;
                 localStorage.setItem('nexus_lang', this.config.lang);
+                this.applyLanguage(this.config.lang);
 
                 document.getElementById('setup-screen').style.display = 'none';
                 document.getElementById('my-name-display').innerText = this.config.name;
@@ -155,100 +478,246 @@ ARQUIVO: index.html
                 document.getElementById('my-avatar').innerText = this.config.name[0].toUpperCase();
 
                 this.initPeer();
-                
-                const urlParams = new URLSearchParams(window.location.search);
-                const joinId = urlParams.get('peer');
-                if (joinId) setTimeout(() => this.connectTo(joinId), 1000);
+                this.renderContactList();
             },
 
             initPeer() {
                 this.peer = new Peer('NEXUS-' + this.config.id);
-                
+
                 this.peer.on('open', (id) => {
-                    console.log('ID Nexus:', id);
+                    console.log('ID Nexus ativo:', id);
                 });
 
                 this.peer.on('connection', (c) => {
-                    this.conn = c;
-                    this.setupConn();
+                    this.setupConnection(c);
                 });
 
-                this.peer.on('call', async (call) => {
-                    if (confirm(`Recebendo chamada de ${call.peer.split('-')[1]}. Aceitar?`)) {
-                        const stream = await navigator.mediaDevices.getUserMedia({ 
-                            video: true, 
-                            audio: true 
-                        });
-                        this.localStream = stream;
-                        call.answer(stream);
-                        this.handleCall(call);
+                this.peer.on('call', (call) => {
+                    this.incomingCall = call;
+                    const callerId = call.peer.replace('NEXUS-', '');
+                    const friend = this.friends[callerId];
+                    const callerName = friend ? friend.name : `Usuário #${callerId}`;
+                    
+                    document.getElementById('incoming-caller-name').innerText = callerName;
+                    document.getElementById('incoming-call-type').innerText = call.options && call.options.metadata && call.options.metadata.type === 'video' ? 'Chamada de Vídeo' : 'Chamada de Voz';
+                    document.getElementById('incoming-call-modal').style.display = 'flex';
+                });
+            },
+
+            connectTo(targetId, callback) {
+                const fullId = targetId.startsWith('NEXUS-') ? targetId : 'NEXUS-' + targetId;
+                if (this.conns[targetId] && this.conns[targetId].open) {
+                    if (callback) callback(this.conns[targetId]);
+                    return;
+                }
+                const c = this.peer.connect(fullId);
+                this.setupConnection(c, callback);
+            },
+
+            setupConnection(c, onOpenCallback) {
+                const peerId = c.peer.replace('NEXUS-', '');
+                this.conns[peerId] = c;
+
+                c.on('open', () => {
+                    c.send({ type: 'handshake', name: this.config.name, id: this.config.id });
+                    if (onOpenCallback) onOpenCallback(c);
+                });
+
+                c.on('data', async (data) => {
+                    if (data.type === 'friend_request') {
+                        this.pendingFriendReq = { id: data.id, name: data.name };
+                        const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                        document.getElementById('friend-req-text').innerText = `${data.name} (#${data.id}) quer adicionar você como amigo.`;
+                        document.getElementById('friend-req-modal').style.display = 'flex';
                     }
-                });
-            },
-
-            connectTo(targetId) {
-                if (!targetId.startsWith('NEXUS-')) targetId = 'NEXUS-' + targetId;
-                this.conn = this.peer.connect(targetId);
-                this.setupConn();
-            },
-
-            setupConn() {
-                this.conn.on('open', () => {
-                    this.activePeer = this.conn.peer;
-                    document.getElementById('chat-title').innerText = this.conn.peer.split('-')[1];
-                    this.addSystemMsg(`Conectado com ${this.conn.peer.split('-')[1]}`);
-                    this.updateContactList();
-                });
-
-                this.conn.on('data', async (data) => {
-                    if (data.type === 'text') {
-                        let text = data.content;
-                        if (data.lang !== this.config.lang) {
-                            this.addSystemMsg("Traduzindo...");
-                            try {
-                                text = await window.parent.ia(`Traduza apenas o texto a seguir para o idioma ${this.config.lang}: "${data.content}"`);
-                            } catch(e) { console.log("Erro tradução", e); }
+                    else if (data.type === 'friend_response') {
+                        const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                        if (data.accepted) {
+                            this.friends[data.id] = { name: data.name, lastMsg: 'Amigos agora!', unread: 0 };
+                            this.saveFriends();
+                            this.renderContactList();
+                            alert(`${data.name} ${dict.friendAdded}`);
+                            this.openChat(data.id);
+                        } else {
+                            alert(dict.reqDeclined);
                         }
-                        this.addMsg(this.conn.peer.split('-')[1], text, false);
-                        this.notify(this.conn.peer.split('-')[1], text);
-                    } else if (data.type === 'file') {
-                        this.addFileMsg(this.conn.peer.split('-')[1], data, false);
+                    }
+                    else if (data.type === 'text') {
+                        let text = data.content;
+                        if (data.lang && data.lang !== this.config.lang) {
+                            text = await this.translateText(text, this.config.lang);
+                        }
+                        this.receiveMessage(peerId, data.name || data.id, text);
+                    }
+                    else if (data.type === 'file') {
+                        this.receiveFile(peerId, data.name || data.id, data);
                     }
                 });
+
+                c.on('close', () => {
+                    delete this.conns[peerId];
+                });
+            },
+
+            async translateText(text, targetLang) {
+                if (!text || !targetLang) return text;
+                try {
+                    if (window.parent && typeof window.parent.ia === 'function') {
+                        const res = await window.parent.ia(`Traduza apenas o texto a seguir para o idioma ${targetLang}: "${text}"`);
+                        if (res && res.trim()) return res.trim().replace(/^["']|["']$/g, '');
+                    }
+                } catch(e) {}
+                try {
+                    const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=autodetect|${targetLang}`);
+                    const data = await res.json();
+                    if (data && data.responseData && data.responseData.translatedText) {
+                        return data.responseData.translatedText;
+                    }
+                } catch(e) {}
+                return text;
+            },
+
+            openAddFriendModal(prefillId = '') {
+                document.getElementById('friend-id-input').value = prefillId;
+                document.getElementById('add-friend-modal').style.display = 'flex';
+            },
+
+            closeAddFriendModal() {
+                document.getElementById('add-friend-modal').style.display = 'none';
+            },
+
+            sendFriendRequest() {
+                const friendId = document.getElementById('friend-id-input').value.trim().toUpperCase();
+                if (!friendId) return;
+                if (friendId === this.config.id) return alert("Você não pode adicionar seu próprio ID.");
+
+                const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                this.connectTo(friendId, (conn) => {
+                    conn.send({
+                        type: 'friend_request',
+                        id: this.config.id,
+                        name: this.config.name
+                    });
+                    alert(dict.reqSent);
+                    this.closeAddFriendModal();
+                });
+            },
+
+            acceptFriendRequest() {
+                if (!this.pendingFriendReq) return;
+                const { id, name } = this.pendingFriendReq;
+                this.friends[id] = { name, lastMsg: 'Amigos agora!', unread: 0 };
+                this.saveFriends();
+                this.renderContactList();
+
+                this.connectTo(id, (conn) => {
+                    conn.send({
+                        type: 'friend_response',
+                        accepted: true,
+                        id: this.config.id,
+                        name: this.config.name
+                    });
+                });
+
+                document.getElementById('friend-req-modal').style.display = 'none';
+                this.pendingFriendReq = null;
+                this.openChat(id);
+            },
+
+            rejectFriendRequest() {
+                if (this.pendingFriendReq) {
+                    const { id } = this.pendingFriendReq;
+                    this.connectTo(id, (conn) => {
+                        conn.send({
+                            type: 'friend_response',
+                            accepted: false,
+                            id: this.config.id
+                        });
+                    });
+                }
+                document.getElementById('friend-req-modal').style.display = 'none';
+                this.pendingFriendReq = null;
+            },
+
+            openChat(friendId) {
+                this.activeFriendId = friendId;
+                if (!this.friends[friendId]) return;
+                
+                this.friends[friendId].unread = 0;
+                this.saveFriends();
+                this.renderContactList();
+
+                document.getElementById('chat-title').innerText = `${this.friends[friendId].name} (#${friendId})`;
+                document.getElementById('empty-chat-state')?.remove();
+
+                this.renderMessages();
+                this.connectTo(friendId);
             },
 
             async send() {
                 const input = document.getElementById('msg-input');
                 const text = input.value.trim();
-                if (!text || !this.conn) return;
+                if (!text || !this.activeFriendId) return;
 
-                this.conn.send({ type: 'text', content: text, lang: this.config.lang });
-                this.addMsg(this.config.name, text, true);
+                const friendId = this.activeFriendId;
+                const msgObj = {
+                    sender: this.config.name,
+                    text: text,
+                    isMe: true,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+
+                this.addMessageToStore(friendId, msgObj);
+                this.friends[friendId].lastMsg = text;
+                this.saveFriends();
+                this.renderContactList();
+                this.renderMessages();
+
                 input.value = '';
+
+                this.connectTo(friendId, (conn) => {
+                    conn.send({
+                        type: 'text',
+                        content: text,
+                        name: this.config.name,
+                        lang: this.config.lang
+                    });
+                });
             },
 
-            addMsg(user, text, isMe) {
-                const div = document.createElement('div');
-                div.className = `flex gap-4 ${isMe ? 'opacity-90' : ''}`;
-                div.innerHTML = `
-                    <div class="w-10 h-10 rounded-full bg-zinc-700 flex-shrink-0 flex items-center justify-center font-bold">${user[0].toUpperCase()}</div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-white">${user}</span>
-                            <span class="text-xs text-gray-500">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
-                        </div>
-                        <div class="text-[#dbdee1]">${this.linkify(text)}</div>
-                    </div>
-                `;
-                const container = document.getElementById('chat-messages');
-                container.appendChild(div);
-                container.scrollTop = container.scrollHeight;
+            receiveMessage(friendId, senderName, text) {
+                if (!this.friends[friendId]) {
+                    this.friends[friendId] = { name: senderName, lastMsg: text, unread: 0 };
+                }
+                
+                const msgObj = {
+                    sender: senderName,
+                    text: text,
+                    isMe: false,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+
+                this.addMessageToStore(friendId, msgObj);
+                this.friends[friendId].lastMsg = text;
+
+                if (this.activeFriendId !== friendId) {
+                    this.friends[friendId].unread = (this.friends[friendId].unread || 0) + 1;
+                    this.notify(senderName, text);
+                }
+
+                this.saveFriends();
+                this.renderContactList();
+
+                if (this.activeFriendId === friendId) {
+                    this.renderMessages();
+                }
             },
 
             async handleFile(input) {
                 const file = input.files[0];
-                if (!file || !this.conn) return;
-                
+                if (!file || !this.activeFriendId) return;
+
+                const friendId = this.activeFriendId;
                 const reader = new FileReader();
                 reader.onload = () => {
                     const data = {
@@ -257,118 +726,293 @@ ARQUIVO: index.html
                         fileType: file.type,
                         content: reader.result
                     };
-                    this.conn.send(data);
-                    this.addFileMsg(this.config.name, data, true);
+
+                    const msgObj = {
+                        sender: this.config.name,
+                        isFile: true,
+                        fileData: data,
+                        isMe: true,
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+
+                    this.addMessageToStore(friendId, msgObj);
+                    this.friends[friendId].lastMsg = `[Arquivo] ${file.name}`;
+                    this.saveFriends();
+                    this.renderContactList();
+                    this.renderMessages();
+
+                    this.connectTo(friendId, (conn) => {
+                        conn.send(data);
+                    });
                 };
                 reader.readAsDataURL(file);
             },
 
-            addFileMsg(user, data, isMe) {
-                const isImg = data.fileType.startsWith('image/');
-                const content = isImg 
-                    ? `<img src="${data.content}" class="max-w-xs rounded-lg mt-2 shadow-lg clickable cursor-pointer" onclick="window.open(this.src)">`
-                    : `<a href="${data.content}" download="${data.name}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] mt-2 hover:bg-[#35373c]">
-                         <i class="fas fa-file-arrow-down text-2xl"></i>
-                         <div>
-                            <div class="text-sm font-bold">${data.name}</div>
-                            <div class="text-xs text-gray-500">Clique para baixar</div>
-                         </div>
-                       </a>`;
-                
-                const div = document.createElement('div');
-                div.className = "flex gap-4";
-                div.innerHTML = `
-                    <div class="w-10 h-10 rounded-full bg-zinc-700 flex-shrink-0 flex items-center justify-center font-bold">${user[0].toUpperCase()}</div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-white">${user}</span>
+            receiveFile(friendId, senderName, fileData) {
+                if (!this.friends[friendId]) {
+                    this.friends[friendId] = { name: senderName, lastMsg: `[Arquivo] ${fileData.name}`, unread: 0 };
+                }
+
+                const msgObj = {
+                    sender: senderName,
+                    isFile: true,
+                    fileData: fileData,
+                    isMe: false,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+
+                this.addMessageToStore(friendId, msgObj);
+                this.friends[friendId].lastMsg = `[Arquivo] ${fileData.name}`;
+
+                if (this.activeFriendId !== friendId) {
+                    this.friends[friendId].unread = (this.friends[friendId].unread || 0) + 1;
+                    this.notify(senderName, fileData.name);
+                }
+
+                this.saveFriends();
+                this.renderContactList();
+
+                if (this.activeFriendId === friendId) {
+                    this.renderMessages();
+                }
+            },
+
+            addMessageToStore(friendId, msgObj) {
+                if (!this.chats[friendId]) this.chats[friendId] = [];
+                this.chats[friendId].push(msgObj);
+                localStorage.setItem('nexus_chats', JSON.stringify(this.chats));
+            },
+
+            renderMessages() {
+                const container = document.getElementById('chat-messages');
+                container.innerHTML = '';
+
+                if (!this.activeFriendId || !this.chats[this.activeFriendId]) return;
+
+                this.chats[this.activeFriendId].forEach(msg => {
+                    const div = document.createElement('div');
+                    div.className = "flex gap-4 items-start";
+                    
+                    let contentHtml = '';
+                    if (msg.isFile) {
+                        const isImg = msg.fileData.fileType.startsWith('image/');
+                        contentHtml = isImg
+                            ? `<img src="${msg.fileData.content}" class="max-w-xs rounded-lg mt-1 shadow-md cursor-pointer hover:opacity-90 transition border border-[#1e1f22]" onclick="app.openImageZoom('${msg.fileData.content}')">`
+                            : `<a href="${msg.fileData.content}" download="${msg.fileData.name}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] mt-1 hover:bg-[#35373c] text-white">
+                                 <i class="fas fa-file-arrow-down text-2xl text-[#5865f2]"></i>
+                                 <div>
+                                    <div class="text-sm font-bold">${msg.fileData.name}</div>
+                                    <div class="text-xs text-gray-400">Clique para baixar</div>
+                                 </div>
+                               </a>`;
+                    } else {
+                        contentHtml = `<div class="text-[#dbdee1] text-sm break-words">${this.linkify(msg.text)}</div>`;
+                    }
+
+                    div.innerHTML = `
+                        <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-sm uppercase">
+                            ${msg.sender[0]}
                         </div>
-                        ${content}
-                    </div>
-                `;
-                document.getElementById('chat-messages').appendChild(div);
+                        <div class="flex-grow">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-white text-sm">${msg.sender}</span>
+                                <span class="text-[10px] text-gray-500">${msg.time}</span>
+                            </div>
+                            ${contentHtml}
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+
+                container.scrollTop = container.scrollHeight;
+            },
+
+            renderContactList() {
+                const list = document.getElementById('contact-list');
+                list.innerHTML = '';
+                const ids = Object.keys(this.friends);
+
+                if (ids.length === 0) {
+                    list.innerHTML = `<div class="text-xs text-gray-500 p-2 text-center">Nenhum amigo adicionado</div>`;
+                    return;
+                }
+
+                ids.forEach(id => {
+                    const friend = this.friends[id];
+                    const isActive = this.activeFriendId === id;
+                    const item = document.createElement('div');
+                    item.className = `flex items-center justify-between p-2.5 rounded cursor-pointer transition ${isActive ? 'bg-[#35373c] text-white' : 'hover:bg-[#35373c]/50 text-gray-300'}`;
+                    item.onclick = () => this.openChat(id);
+
+                    item.innerHTML = `
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                                ${friend.name[0].toUpperCase()}
+                            </div>
+                            <div class="overflow-hidden">
+                                <div class="text-sm font-bold truncate">${friend.name}</div>
+                                <div class="text-xs text-gray-400 truncate">${friend.lastMsg || '#' + id}</div>
+                            </div>
+                        </div>
+                        ${friend.unread > 0 ? `<span class="bg-[#f23f43] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">${friend.unread}</span>` : ''}
+                    `;
+                    list.appendChild(item);
+                });
+            },
+
+            saveFriends() {
+                localStorage.setItem('nexus_friends', JSON.stringify(this.friends));
+            },
+
+            openImageZoom(src) {
+                document.getElementById('zoomed-image').src = src;
+                document.getElementById('image-zoom-modal').classList.add('active');
+            },
+
+            closeImageZoom() {
+                document.getElementById('image-zoom-modal').classList.remove('active');
             },
 
             async startCall(type) {
-                if (!this.activePeer) return alert("Conecte-se a alguém primeiro.");
-                const stream = await navigator.mediaDevices.getUserMedia({ 
-                    video: type === 'video', 
-                    audio: true 
-                });
-                this.localStream = stream;
-                const call = this.peer.call(this.activePeer, stream);
-                this.handleCall(call);
+                if (!this.activeFriendId) {
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                    return alert(dict.callNoFriend);
+                }
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: type === 'video',
+                        audio: true
+                    });
+                    this.localStream = stream;
+                    
+                    document.getElementById('video-grid').style.display = 'grid';
+                    
+                    const myVideo = document.createElement('video');
+                    myVideo.classList.add('local-video');
+                    myVideo.muted = true;
+                    this.addVideoStream(myVideo, this.localStream);
+
+                    const call = this.peer.call('NEXUS-' + this.activeFriendId, stream, { metadata: { type } });
+                    this.currentCall = call;
+
+                    call.on('stream', remoteStream => {
+                        const video = document.createElement('video');
+                        this.addVideoStream(video, remoteStream);
+                    });
+
+                    call.on('close', () => this.endCall());
+                } catch(err) {
+                    alert("Não foi possível acessar a câmera ou microfone: " + err.message);
+                }
             },
 
-            handleCall(call) {
-                this.currentCall = call;
-                document.getElementById('video-grid').style.display = 'grid';
-                
-                const myVideo = document.createElement('video');
-                myVideo.muted = true;
-                this.addVideoStream(myVideo, this.localStream);
+            async answerCall() {
+                document.getElementById('incoming-call-modal').style.display = 'none';
+                if (!this.incomingCall) return;
 
-                call.on('stream', userStream => {
-                    const video = document.createElement('video');
-                    this.addVideoStream(video, userStream);
-                });
+                try {
+                    const isVideo = this.incomingCall.options && this.incomingCall.options.metadata && this.incomingCall.options.metadata.type === 'video';
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: isVideo,
+                        audio: true
+                    });
+                    this.localStream = stream;
+                    document.getElementById('video-grid').style.display = 'grid';
 
-                call.on('close', () => this.endCall());
+                    const myVideo = document.createElement('video');
+                    myVideo.classList.add('local-video');
+                    myVideo.muted = true;
+                    this.addVideoStream(myVideo, this.localStream);
+
+                    this.incomingCall.answer(stream);
+                    this.currentCall = this.incomingCall;
+
+                    this.currentCall.on('stream', remoteStream => {
+                        const video = document.createElement('video');
+                        this.addVideoStream(video, remoteStream);
+                    });
+
+                    this.currentCall.on('close', () => this.endCall());
+                } catch(err) {
+                    alert("Erro ao atender chamada: " + err.message);
+                }
+            },
+
+            rejectCall() {
+                if (this.incomingCall) {
+                    this.incomingCall.close();
+                    this.incomingCall = null;
+                }
+                document.getElementById('incoming-call-modal').style.display = 'none';
             },
 
             addVideoStream(video, stream) {
                 video.srcObject = stream;
+                video.autoplay = true;
+                video.playsInline = true;
                 video.addEventListener('loadedmetadata', () => video.play());
-                document.getElementById('video-grid').append(video);
+                document.getElementById('video-grid').appendChild(video);
             },
 
             endCall() {
                 if (this.currentCall) this.currentCall.close();
                 if (this.localStream) this.localStream.getTracks().forEach(t => t.stop());
-                document.getElementById('video-grid').innerHTML = '<div class="absolute top-4 right-4 z-[110] flex gap-2"><button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full"><i class="fas fa-microphone"></i></button><button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full"><i class="fas fa-phone-slash"></i></button></div>';
-                document.getElementById('video-grid').style.display = 'none';
+                
+                const grid = document.getElementById('video-grid');
+                grid.innerHTML = `
+                    <div class="absolute top-4 right-4 z-[110] flex gap-2">
+                        <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full text-white"><i class="fas fa-microphone"></i></button>
+                        <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full text-white"><i class="fas fa-phone-slash"></i></button>
+                    </div>
+                `;
+                grid.style.display = 'none';
             },
 
             toggleMic() {
-                const audioTrack = this.localStream.getAudioTracks()[0];
-                audioTrack.enabled = !audioTrack.enabled;
-                document.getElementById('btn-mic').classList.toggle('bg-red-500');
+                if (this.localStream && this.localStream.getAudioTracks()[0]) {
+                    const track = this.localStream.getAudioTracks()[0];
+                    track.enabled = !track.enabled;
+                    document.getElementById('btn-mic').classList.toggle('bg-red-500');
+                }
             },
 
             notify(user, msg) {
-                this.unread++;
-                document.title = `(${this.unread}) Nexus Chat`;
+                let totalUnread = 0;
+                Object.values(this.friends).forEach(f => totalUnread += (f.unread || 0));
+                document.title = totalUnread > 0 ? `(${totalUnread}) Nexus Chat` : 'Nexus Chat';
+                
                 this.playSound();
                 if (Notification.permission === 'granted' && document.hidden) {
-                    new Notification(`Nexus: ${user}`, { body: msg, icon: 'https://cdn-icons-png.flaticon.com/512/5968/5968756.png' });
+                    new Notification(`Nexus: ${user}`, { body: msg });
                 }
             },
 
             playSound() {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.1, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.3);
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                } catch(e) {}
             },
 
             requestNotif() {
-                Notification.requestPermission().then(p => {
-                    if(p === 'granted') this.addSystemMsg("Notificações ativadas!");
-                });
+                Notification.requestPermission();
             },
 
             copyInvite() {
-                const link = `${window.location.origin}${window.location.pathname}?peer=${this.config.id}`;
-                navigator.clipboard.writeText(link);
-                alert("Link de convite copiado! Envie para um amigo.");
+                navigator.clipboard.writeText(this.config.id);
+                const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                alert(`${dict.idCopied} (${this.config.id})`);
             },
 
             linkify(text) {
@@ -376,39 +1020,23 @@ ARQUIVO: index.html
                 return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" class="text-blue-400 hover:underline">${url}</a>`);
             },
 
-            addSystemMsg(text) {
-                const div = document.createElement('div');
-                div.className = "text-center text-xs text-gray-500 uppercase tracking-widest py-2";
-                div.innerText = text;
-                document.getElementById('chat-messages').appendChild(div);
-            },
-
             toggleSidebar() {
                 document.getElementById('sidebar').classList.toggle('active');
                 document.getElementById('mobile-overlay').classList.toggle('active');
             },
 
-            updateContactList() {
-                const list = document.getElementById('contact-list');
-                const id = this.activePeer.split('-')[1];
-                list.innerHTML = `
-                    <div class="flex items-center gap-3 p-2 bg-zinc-700/50 rounded cursor-pointer">
-                        <div class="w-8 h-8 rounded-full bg-green-600 flex items-center justify-center text-xs font-bold">${id[0]}</div>
-                        <span class="text-sm font-medium">Amigo #${id}</span>
-                    </div>
-                `;
+            toggleSettings() {
+                document.getElementById('settings-name-display').value = this.config.name;
+                document.getElementById('settings-lang-select').value = this.config.lang;
+                document.getElementById('settings-modal').style.display = 'flex';
             },
 
-            toggleSettings() {
-                const newName = prompt("Mudar nome:", this.config.name);
-                if(newName) {
-                    this.config.name = newName;
-                    document.getElementById('my-name-display').innerText = newName;
-                }
+            closeSettingsModal() {
+                document.getElementById('settings-modal').style.display = 'none';
             }
         };
 
-        window.onclick = () => { if(app.unread > 0) { app.unread = 0; document.title = "Nexus Chat"; } };
+        window.onload = () => app.init();
     </script>
 </body>
 </html>
