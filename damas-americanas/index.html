@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Damas Americanas - Lume Edition</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --board-light: #ecf0f1;
+            --board-dark: #95a5a6;
+            --p1-color: #e74c3c;
+            --p2-color: #2c3e50;
+            --highlight: rgba(46, 204, 113, 0.6);
+            --must-move: rgba(241, 194, 50, 0.5);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-panel {
+            background: #333;
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        #turn-indicator {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            border: 5px solid #555;
+            box-shadow: 0 0 50px rgba(0,0,0,0.7);
+            user-select: none;
+        }
+
+        @media (max-width: 500px) {
+            .board {
+                grid-template-columns: repeat(8, 11vw);
+                grid-template-rows: repeat(8, 11vw);
+            }
+        }
+
+        .square {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .square.light { background-color: var(--board-light); }
+        .square.dark { background-color: var(--board-dark); }
+
+        .piece {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 5px rgba(0,0,0,0.4);
+        }
+
+        .piece.red { background-color: var(--p1-color); border: 2px solid #c0392b; }
+        .piece.black { background-color: var(--p2-color); border: 2px solid #1a252f; }
+
+        .piece.king::after {
+            content: '👑';
+            font-size: 1.2rem;
+        }
+
+        .piece.selected {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px 5px #fff;
+            z-index: 10;
+        }
+
+        .highlight-move {
+            width: 25px;
+            height: 25px;
+            background-color: var(--highlight);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .must-jump-hint {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: var(--must-move);
+            pointer-events: none;
+        }
+
+        button {
+            padding: 10px 25px;
+            font-size: 1rem;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover { background: #2ecc71; }
+
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="status-panel">
+        <div id="turn-indicator">Vez das Vermelhas</div>
+        <div id="score">Vermelhas: 12 | Pretas: 12</div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <button onclick="resetGame()">Reiniciar Jogo</button>
+</div>
+
+<div id="winModal" class="modal">
+    <h1 id="winMessage">Vermelhas Venceram!</h1>
+    <button onclick="resetGame()">Jogar Novamente</button>
+</div>
+
+<script>
+    const boardElement = document.getElementById('board');
+    const turnIndicator = document.getElementById('turn-indicator');
+    const scoreDisplay = document.getElementById('score');
+    const winModal = document.getElementById('winModal');
+    const winMessage = document.getElementById('winMessage');
+
+    let board = [];
+    let turn = 1; // 1 = Red, 2 = Black
+    let selectedPiece = null;
+    let validMoves = [];
+    let mustJump = false;
+    let jumpingPiece = null; // Para saltos múltiplos
+
+    function initBoard() {
+        board = Array(8).fill(null).map(() => Array(8).fill(0));
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if ((r + c) % 2 !== 0) {
+                    if (r < 3) board[r][c] = 2; // Black
+                    else if (r > 4) board[r][c] = 1; // Red
+                }
+            }
+        }
+    }
+
+    function renderBoard() {
+        boardElement.innerHTML = '';
+        const jumpMovesAvailable = getAllJumpMoves(turn);
+        mustJump = jumpMovesAvailable.length > 0;
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const square = document.createElement('div');
+                square.className = `square ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+                square.dataset.r = r;
+                square.dataset.c = c;
+
+                const pieceVal = board[r][c];
+                if (pieceVal !== 0) {
+                    const piece = document.createElement('div');
+                    piece.className = `piece ${pieceVal <= 2 ? (pieceVal === 1 ? 'red' : 'black') : (pieceVal === 3 ? 'red king' : 'black king')}`;
+                    if (pieceVal > 2) piece.classList.add('king');
+                    
+                    if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                        piece.classList.add('selected');
+                    }
+
+                    // Hint if must jump
+                    if (mustJump && !jumpingPiece) {
+                        if (jumpMovesAvailable.some(m => m.fromR === r && m.fromC === c)) {
+                            const hint = document.createElement('div');
+                            hint.className = 'must-jump-hint';
+                            square.appendChild(hint);
+                        }
+                    } else if (jumpingPiece && jumpingPiece.r === r && jumpingPiece.c === c) {
+                        const hint = document.createElement('div');
+                        hint.className = 'must-jump-hint';
+                        square.appendChild(hint);
+                    }
+
+                    piece.onclick = () => handlePieceClick(r, c);
+                    square.appendChild(piece);
+                }
+
+                // Render valid moves dots
+                const move = validMoves.find(m => m.toR === r && m.toC === c);
+                if (move) {
+                    const dot = document.createElement('div');
+                    dot.className = 'highlight-move';
+                    dot.onclick = () => executeMove(move);
+                    square.appendChild(dot);
+                }
+
+                boardElement.appendChild(square);
+            }
+        }
+        updateStatus();
+    }
+
+    function handlePieceClick(r, c) {
+        if (jumpingPiece) return; // Must finish chain jump
+
+        const pieceVal = board[r][c];
+        const isPlayerPiece = (turn === 1 && (pieceVal === 1 || pieceVal === 3)) || 
+                             (turn === 2 && (pieceVal === 2 || pieceVal === 4));
+
+        if (!isPlayerPiece) return;
+
+        selectedPiece = { r, c };
+        const jumps = getJumps(r, c);
+        
+        if (mustJump) {
+            validMoves = jumps;
+        } else {
+            validMoves = getSimpleMoves(r, c);
+        }
+        renderBoard();
+    }
+
+    function getSimpleMoves(r, c) {
+        const moves = [];
+        const piece = board[r][c];
+        const directions = getDirections(piece);
+
+        directions.forEach(([dr, dc]) => {
+            const nr = r + dr, nc = c + dc;
+            if (isInside(nr, nc) && board[nr][nc] === 0) {
+                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+            }
+        });
+        return moves;
+    }
+
+    function getJumps(r, c) {
+        const jumps = [];
+        const piece = board[r][c];
+        const directions = getDirections(piece);
+
+        directions.forEach(([dr, dc]) => {
+            const midR = r + dr, midC = c + dc;
+            const endR = r + dr * 2, endC = c + dc * 2;
+
+            if (isInside(endR, endC) && board[endR][endC] === 0) {
+                const midPiece = board[midR][midC];
+                if (midPiece !== 0 && !isOwnPiece(midPiece)) {
+                    jumps.push({ fromR: r, fromC: c, toR: endR, toC: endC, captureR: midR, captureC: midC });
+                }
+            }
+        });
+        return jumps;
+    }
+
+    function getAllJumpMoves(player) {
+        let jumps = [];
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const p = board[r][c];
+                if ((player === 1 && (p === 1 || p === 3)) || (player === 2 && (p === 2 || p === 4))) {
+                    jumps = jumps.concat(getJumps(r, c));
+                }
+            }
+        }
+        return jumps;
+    }
+
+    function getDirections(piece) {
+        if (piece === 3 || piece === 4) return [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+        if (piece === 1) return [[-1, 1], [-1, -1]]; // Red moves up
+        if (piece === 2) return [[1, 1], [1, -1]];  // Black moves down
+        return [];
+    }
+
+    function isInside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+    function isOwnPiece(pieceVal) {
+        if (turn === 1) return pieceVal === 1 || pieceVal === 3;
+        return pieceVal === 2 || pieceVal === 4;
+    }
+
+    function executeMove(move) {
+        const piece = board[move.fromR][move.fromC];
+        board[move.toR][move.toC] = piece;
+        board[move.fromR][move.fromC] = 0;
+
+        // Capture
+        if (move.captureR !== undefined) {
+            board[move.captureR][move.captureC] = 0;
+            
+            // Promotion check inside jump chain
+            checkPromotion(move.toR, move.toC);
+
+            // Check for more jumps
+            const nextJumps = getJumps(move.toR, move.toC);
+            if (nextJumps.length > 0) {
+                jumpingPiece = { r: move.toR, c: move.toC };
+                selectedPiece = jumpingPiece;
+                validMoves = nextJumps;
+                renderBoard();
+                return;
+            }
+        }
+
+        checkPromotion(move.toR, move.toC);
+        
+        // Reset state and change turn
+        jumpingPiece = null;
+        selectedPiece = null;
+        validMoves = [];
+        turn = turn === 1 ? 2 : 1;
+        
+        renderBoard();
+        checkGameOver();
+    }
+
+    function checkPromotion(r, c) {
+        if (board[r][c] === 1 && r === 0) board[r][c] = 3;
+        if (board[r][c] === 2 && r === 7) board[r][c] = 4;
+    }
+
+    function updateStatus() {
+        turnIndicator.innerText = turn === 1 ? "Vez das Vermelhas" : "Vez das Pretas";
+        turnIndicator.style.color = turn === 1 ? "var(--p1-color)" : "#fff";
+        
+        let redCount = 0, blackCount = 0;
+        board.flat().forEach(p => {
+            if (p === 1 || p === 3) redCount++;
+            if (p === 2 || p === 4) blackCount++;
+        });
+        scoreDisplay.innerText = `Vermelhas: ${redCount} | Pretas: ${blackCount}`;
+    }
+
+    function checkGameOver() {
+        const currentMoves = [];
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const p = board[r][c];
+                if (isOwnPiece(p)) {
+                    currentMoves.push(...getSimpleMoves(r, c));
+                    currentMoves.push(...getJumps(r, c));
+                }
+            }
+        }
+
+        if (currentMoves.length === 0) {
+            winMessage.innerText = turn === 1 ? "Pretas Venceram!" : "Vermelhas Venceram!";
+            winModal.style.display = 'flex';
+        }
+    }
+
+    function resetGame() {
+        initBoard();
+        turn = 1;
+        selectedPiece = null;
+        validMoves = [];
+        jumpingPiece = null;
+        winModal.style.display = 'none';
+        renderBoard();
+    }
+
+    initBoard();
+    renderBoard();
+
+</script>
+</body>
+</html>
