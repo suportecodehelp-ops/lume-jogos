@@ -1,0 +1,414 @@
+ARQUIVO: index.html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexus Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --discord-dark: #313338;
+            --discord-sidebar: #2b2d31;
+            --discord-accent: #5865f2;
+            --discord-text: #dbdee1;
+            --discord-hover: #35373c;
+        }
+        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'gg sans', 'Noto Sans', sans-serif; }
+        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100vh; flex-shrink: 0; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100vh; background-color: var(--discord-dark); }
+        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; }
+        .message-input:focus { outline: none; }
+        .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
+        #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; padding: 20px; place-items: center; }
+        video { width: 100%; max-width: 600px; border-radius: 12px; background: #000; transform: scaleX(-1); }
+        .mobile-overlay { display: none; }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -260px; transition: 0.3s; z-index: 50; }
+            .sidebar.active { left: 0; }
+            .mobile-overlay.active { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; }
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #1e1f22; border-radius: 4px; }
+    </style>
+</head>
+<body class="flex">
+
+    <div id="setup-screen" class="fixed inset-0 bg-[#313338] z-[100] flex items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
+            <h1 class="text-3xl font-bold mb-6 text-white">Nexus Chat</h1>
+            <input id="user-name" type="text" placeholder="Seu Nome" class="w-full bg-[#1e1f22] p-3 rounded mb-4 text-white">
+            <select id="user-lang" class="w-full bg-[#1e1f22] p-3 rounded mb-6 text-white">
+                <option value="pt">Português (Brasil)</option>
+                <option value="en">English (USA)</option>
+                <option value="es">Español</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="it">Italiano</option>
+                <option value="ja">日本語</option>
+            </select>
+            <button onclick="app.start()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-3 rounded font-bold transition">ENTRAR</button>
+        </div>
+    </div>
+
+    <div id="mobile-overlay" class="mobile-overlay" onclick="app.toggleSidebar()"></div>
+
+    <div id="sidebar" class="sidebar flex flex-col border-r border-[#1e1f22]">
+        <div class="p-4 shadow-sm font-bold flex justify-between items-center bg-[#2b2d31] border-b border-[#1e1f22]">
+            <span>Nexus Chat</span>
+            <button onclick="app.toggleSidebar()" class="md:hidden"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="p-3">
+            <button onclick="app.copyInvite()" class="w-full bg-[#5865f2] text-sm py-2 rounded mb-4 hover:bg-[#4752c4] transition">
+                <i class="fas fa-user-plus mr-2"></i>Convidar Amigo
+            </button>
+            <div class="text-xs font-bold text-gray-400 mb-2 uppercase">Mensagens Diretas</div>
+            <div id="contact-list" class="space-y-1"></div>
+        </div>
+
+        <div class="mt-auto p-3 bg-[#232428] flex items-center gap-3">
+            <div class="relative">
+                <div class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center font-bold text-xs" id="my-avatar">?</div>
+                <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-[#232428] rounded-full"></div>
+            </div>
+            <div class="flex-grow overflow-hidden">
+                <div class="text-sm font-bold truncate" id="my-name-display">Usuário</div>
+                <div class="text-xs text-gray-400 truncate" id="my-id-display">#0000</div>
+            </div>
+            <button onclick="app.toggleSettings()" class="text-gray-400 hover:text-white"><i class="fas fa-cog"></i></button>
+        </div>
+    </div>
+
+    <main class="chat-area">
+        <header class="h-12 flex items-center px-4 justify-between border-b border-[#1e1f22] bg-[#313338] shadow-sm">
+            <div class="flex items-center gap-3">
+                <button onclick="app.toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-bars"></i></button>
+                <i class="fas fa-at text-gray-400"></i>
+                <span class="font-bold" id="chat-title">Nexus Chat</span>
+            </div>
+            <div class="flex items-center gap-4 text-gray-400">
+                <button onclick="app.startCall('audio')" class="hover:text-white"><i class="fas fa-phone"></i></button>
+                <button onclick="app.startCall('video')" class="hover:text-white"><i class="fas fa-video"></i></button>
+                <button onclick="app.requestNotif()" class="hover:text-white"><i class="fas fa-bell"></i></button>
+            </div>
+        </header>
+
+        <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-4">
+            <div class="text-center py-10 opacity-50">
+                <i class="fas fa-comments text-5xl mb-4"></i>
+                <p>Bem-vindo ao Nexus!</p>
+                <p class="text-sm">Envie seu link para alguém começar.</p>
+            </div>
+        </div>
+
+        <div class="p-4">
+            <div class="flex items-center bg-[#383a40] rounded-lg px-4 gap-4">
+                <label class="cursor-pointer text-gray-400 hover:text-white">
+                    <i class="fas fa-circle-plus"></i>
+                    <input type="file" id="file-input" class="hidden" onchange="app.handleFile(this)">
+                </label>
+                <input type="text" id="msg-input" placeholder="Conversar em #Nexus" class="message-input py-3" onkeypress="if(event.key==='Enter') app.send()">
+                <div class="flex gap-3 text-gray-400">
+                    <button class="hover:text-white"><i class="fas fa-gift"></i></button>
+                    <button class="hover:text-white"><i class="fas fa-face-smile"></i></button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="video-grid">
+        <div class="absolute top-4 right-4 z-[110] flex gap-2">
+            <button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full"><i class="fas fa-microphone"></i></button>
+            <button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full"><i class="fas fa-phone-slash"></i></button>
+        </div>
+    </div>
+
+    <script>
+        const app = {
+            peer: null,
+            conn: null,
+            currentCall: null,
+            myId: null,
+            localStream: null,
+            config: {
+                name: '',
+                lang: 'pt',
+                id: localStorage.getItem('nexus_id') || Math.random().toString(36).substr(2, 6).toUpperCase()
+            },
+            unread: 0,
+            activePeer: null,
+
+            async start() {
+                this.config.name = document.getElementById('user-name').value || 'Explorador';
+                this.config.lang = document.getElementById('user-lang').value;
+                localStorage.setItem('nexus_id', this.config.id);
+                localStorage.setItem('nexus_name', this.config.name);
+                localStorage.setItem('nexus_lang', this.config.lang);
+
+                document.getElementById('setup-screen').style.display = 'none';
+                document.getElementById('my-name-display').innerText = this.config.name;
+                document.getElementById('my-id-display').innerText = `#${this.config.id}`;
+                document.getElementById('my-avatar').innerText = this.config.name[0].toUpperCase();
+
+                this.initPeer();
+                
+                const urlParams = new URLSearchParams(window.location.search);
+                const joinId = urlParams.get('peer');
+                if (joinId) setTimeout(() => this.connectTo(joinId), 1000);
+            },
+
+            initPeer() {
+                this.peer = new Peer('NEXUS-' + this.config.id);
+                
+                this.peer.on('open', (id) => {
+                    console.log('ID Nexus:', id);
+                });
+
+                this.peer.on('connection', (c) => {
+                    this.conn = c;
+                    this.setupConn();
+                });
+
+                this.peer.on('call', async (call) => {
+                    if (confirm(`Recebendo chamada de ${call.peer.split('-')[1]}. Aceitar?`)) {
+                        const stream = await navigator.mediaDevices.getUserMedia({ 
+                            video: true, 
+                            audio: true 
+                        });
+                        this.localStream = stream;
+                        call.answer(stream);
+                        this.handleCall(call);
+                    }
+                });
+            },
+
+            connectTo(targetId) {
+                if (!targetId.startsWith('NEXUS-')) targetId = 'NEXUS-' + targetId;
+                this.conn = this.peer.connect(targetId);
+                this.setupConn();
+            },
+
+            setupConn() {
+                this.conn.on('open', () => {
+                    this.activePeer = this.conn.peer;
+                    document.getElementById('chat-title').innerText = this.conn.peer.split('-')[1];
+                    this.addSystemMsg(`Conectado com ${this.conn.peer.split('-')[1]}`);
+                    this.updateContactList();
+                });
+
+                this.conn.on('data', async (data) => {
+                    if (data.type === 'text') {
+                        let text = data.content;
+                        if (data.lang !== this.config.lang) {
+                            this.addSystemMsg("Traduzindo...");
+                            try {
+                                text = await window.parent.ia(`Traduza apenas o texto a seguir para o idioma ${this.config.lang}: "${data.content}"`);
+                            } catch(e) { console.log("Erro tradução", e); }
+                        }
+                        this.addMsg(this.conn.peer.split('-')[1], text, false);
+                        this.notify(this.conn.peer.split('-')[1], text);
+                    } else if (data.type === 'file') {
+                        this.addFileMsg(this.conn.peer.split('-')[1], data, false);
+                    }
+                });
+            },
+
+            async send() {
+                const input = document.getElementById('msg-input');
+                const text = input.value.trim();
+                if (!text || !this.conn) return;
+
+                this.conn.send({ type: 'text', content: text, lang: this.config.lang });
+                this.addMsg(this.config.name, text, true);
+                input.value = '';
+            },
+
+            addMsg(user, text, isMe) {
+                const div = document.createElement('div');
+                div.className = `flex gap-4 ${isMe ? 'opacity-90' : ''}`;
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-full bg-zinc-700 flex-shrink-0 flex items-center justify-center font-bold">${user[0].toUpperCase()}</div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-white">${user}</span>
+                            <span class="text-xs text-gray-500">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+                        </div>
+                        <div class="text-[#dbdee1]">${this.linkify(text)}</div>
+                    </div>
+                `;
+                const container = document.getElementById('chat-messages');
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+            },
+
+            async handleFile(input) {
+                const file = input.files[0];
+                if (!file || !this.conn) return;
+                
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const data = {
+                        type: 'file',
+                        name: file.name,
+                        fileType: file.type,
+                        content: reader.result
+                    };
+                    this.conn.send(data);
+                    this.addFileMsg(this.config.name, data, true);
+                };
+                reader.readAsDataURL(file);
+            },
+
+            addFileMsg(user, data, isMe) {
+                const isImg = data.fileType.startsWith('image/');
+                const content = isImg 
+                    ? `<img src="${data.content}" class="max-w-xs rounded-lg mt-2 shadow-lg clickable cursor-pointer" onclick="window.open(this.src)">`
+                    : `<a href="${data.content}" download="${data.name}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] mt-2 hover:bg-[#35373c]">
+                         <i class="fas fa-file-arrow-down text-2xl"></i>
+                         <div>
+                            <div class="text-sm font-bold">${data.name}</div>
+                            <div class="text-xs text-gray-500">Clique para baixar</div>
+                         </div>
+                       </a>`;
+                
+                const div = document.createElement('div');
+                div.className = "flex gap-4";
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-full bg-zinc-700 flex-shrink-0 flex items-center justify-center font-bold">${user[0].toUpperCase()}</div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-white">${user}</span>
+                        </div>
+                        ${content}
+                    </div>
+                `;
+                document.getElementById('chat-messages').appendChild(div);
+            },
+
+            async startCall(type) {
+                if (!this.activePeer) return alert("Conecte-se a alguém primeiro.");
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: type === 'video', 
+                    audio: true 
+                });
+                this.localStream = stream;
+                const call = this.peer.call(this.activePeer, stream);
+                this.handleCall(call);
+            },
+
+            handleCall(call) {
+                this.currentCall = call;
+                document.getElementById('video-grid').style.display = 'grid';
+                
+                const myVideo = document.createElement('video');
+                myVideo.muted = true;
+                this.addVideoStream(myVideo, this.localStream);
+
+                call.on('stream', userStream => {
+                    const video = document.createElement('video');
+                    this.addVideoStream(video, userStream);
+                });
+
+                call.on('close', () => this.endCall());
+            },
+
+            addVideoStream(video, stream) {
+                video.srcObject = stream;
+                video.addEventListener('loadedmetadata', () => video.play());
+                document.getElementById('video-grid').append(video);
+            },
+
+            endCall() {
+                if (this.currentCall) this.currentCall.close();
+                if (this.localStream) this.localStream.getTracks().forEach(t => t.stop());
+                document.getElementById('video-grid').innerHTML = '<div class="absolute top-4 right-4 z-[110] flex gap-2"><button onclick="app.toggleMic()" id="btn-mic" class="bg-gray-700 w-12 h-12 rounded-full"><i class="fas fa-microphone"></i></button><button onclick="app.endCall()" class="bg-red-600 w-12 h-12 rounded-full"><i class="fas fa-phone-slash"></i></button></div>';
+                document.getElementById('video-grid').style.display = 'none';
+            },
+
+            toggleMic() {
+                const audioTrack = this.localStream.getAudioTracks()[0];
+                audioTrack.enabled = !audioTrack.enabled;
+                document.getElementById('btn-mic').classList.toggle('bg-red-500');
+            },
+
+            notify(user, msg) {
+                this.unread++;
+                document.title = `(${this.unread}) Nexus Chat`;
+                this.playSound();
+                if (Notification.permission === 'granted' && document.hidden) {
+                    new Notification(`Nexus: ${user}`, { body: msg, icon: 'https://cdn-icons-png.flaticon.com/512/5968/5968756.png' });
+                }
+            },
+
+            playSound() {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.3);
+            },
+
+            requestNotif() {
+                Notification.requestPermission().then(p => {
+                    if(p === 'granted') this.addSystemMsg("Notificações ativadas!");
+                });
+            },
+
+            copyInvite() {
+                const link = `${window.location.origin}${window.location.pathname}?peer=${this.config.id}`;
+                navigator.clipboard.writeText(link);
+                alert("Link de convite copiado! Envie para um amigo.");
+            },
+
+            linkify(text) {
+                const urlRegex = /(https?:\/\/[^\s]+)/g;
+                return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" class="text-blue-400 hover:underline">${url}</a>`);
+            },
+
+            addSystemMsg(text) {
+                const div = document.createElement('div');
+                div.className = "text-center text-xs text-gray-500 uppercase tracking-widest py-2";
+                div.innerText = text;
+                document.getElementById('chat-messages').appendChild(div);
+            },
+
+            toggleSidebar() {
+                document.getElementById('sidebar').classList.toggle('active');
+                document.getElementById('mobile-overlay').classList.toggle('active');
+            },
+
+            updateContactList() {
+                const list = document.getElementById('contact-list');
+                const id = this.activePeer.split('-')[1];
+                list.innerHTML = `
+                    <div class="flex items-center gap-3 p-2 bg-zinc-700/50 rounded cursor-pointer">
+                        <div class="w-8 h-8 rounded-full bg-green-600 flex items-center justify-center text-xs font-bold">${id[0]}</div>
+                        <span class="text-sm font-medium">Amigo #${id}</span>
+                    </div>
+                `;
+            },
+
+            toggleSettings() {
+                const newName = prompt("Mudar nome:", this.config.name);
+                if(newName) {
+                    this.config.name = newName;
+                    document.getElementById('my-name-display').innerText = newName;
+                }
+            }
+        };
+
+        window.onclick = () => { if(app.unread > 0) { app.unread = 0; document.title = "Nexus Chat"; } };
+    </script>
+</body>
+</html>
