@@ -1,421 +1,322 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Damas Online - Lume</title>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
     <style>
-        :root {
-            --bg: #2c3e50;
-            --board-dark: #795548;
-            --board-light: #d7ccc8;
-            --player1: #e74c3c;
-            --player2: #2c3e50;
-            --highlight: rgba(46, 204, 113, 0.6);
-            --selected: rgba(241, 196, 15, 0.6);
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: var(--bg);
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            overflow: hidden;
-            touch-action: none;
-        }
-
-        #ui {
-            text-align: center;
-            margin-bottom: 10px;
-            z-index: 10;
-        }
-
-        #board {
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            grid-template-rows: repeat(8, 1fr);
-            width: 90vw;
-            height: 90vw;
-            max-width: 500px;
-            max-height: 500px;
-            border: 5px solid #3e2723;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            position: relative;
-        }
-
-        .square {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-        }
-
-        .square.dark { background-color: var(--board-dark); }
-        .square.light { background-color: var(--board-light); }
-
-        .piece {
-            width: 80%;
-            height: 80%;
-            border-radius: 50%;
-            cursor: pointer;
-            position: relative;
-            box-shadow: 0 4px 2px rgba(0,0,0,0.3);
-            transition: transform 0.2s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 2;
-        }
-
-        .piece.p1 { background: var(--player1); border: 3px solid #c0392b; }
-        .piece.p2 { background: var(--player2); border: 3px solid #1a252f; }
-
-        .piece.king::after {
-            content: '👑';
-            font-size: 1.2rem;
-        }
-
-        .piece.selected {
-            transform: scale(1.1);
-            box-shadow: 0 0 15px var(--selected);
-            border-color: #f1c40f;
-        }
-
-        .highlight::before {
-            content: '';
-            width: 30%;
-            height: 30%;
-            background: var(--highlight);
-            border-radius: 50%;
-            position: absolute;
-        }
-
-        #status {
-            margin-top: 15px;
-            font-weight: bold;
-            padding: 10px;
-            border-radius: 5px;
-            background: rgba(0,0,0,0.3);
-        }
-
-        .btn {
-            background: #27ae60;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 1rem;
-            margin: 5px;
-        }
-
-        .btn:hover { background: #2ecc71; }
-        
-        #lobby {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.9);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-        }
-
-        #copy-id {
-            background: #34495e;
-            padding: 10px;
-            border-radius: 5px;
-            cursor: pointer;
-            margin: 10px;
-            word-break: break-all;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+        h1 { font-size: 1.8rem; margin-bottom: 10px; color: #38bdf8; text-align: center; }
+        .card { background: #1e293b; padding: 20px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        button { background: #3b82f6; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.2s; width: 100%; }
+        button:hover { background: #2563eb; }
+        input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 1rem; text-align: center; }
+        .hidden { display: none !important; }
+        #board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 384px; aspect-ratio: 1; border: 4px solid #334155; border-radius: 8px; overflow: hidden; background: #334155; }
+        .square { display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+        .light { background: #cbd5e1; }
+        .dark { background: #475569; }
+        .piece { width: 80%; height: 80%; border-radius: 50%; box-shadow: 0 4px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.2rem; transition: transform 0.1s; z-index: 2; }
+        .piece.p1 { background: radial-gradient(circle at 30% 30%, #f87171, #dc2626); color: #fff; }
+        .piece.p2 { background: radial-gradient(circle at 30% 30%, #facc15, #ca8a04); color: #1e293b; }
+        .piece.king::after { content: '👑'; font-size: 1rem; }
+        .square.selected .piece { transform: scale(1.1); box-shadow: 0 0 12px #38bdf8; }
+        .square.highlight::after { content: ''; width: 30%; height: 30%; background: #38bdf8; border-radius: 50%; position: absolute; z-index: 3; }
+        #status { font-size: 1.1rem; font-weight: 600; text-align: center; min-height: 30px; color: #cbd5e1; }
+        .info-box { background: #0f172a; padding: 10px 15px; border-radius: 8px; font-size: 0.9rem; width: 100%; text-align: center; border: 1px solid #334155; }
     </style>
 </head>
 <body>
 
-<div id="lobby">
-    <h1>Damas Online</h1>
-    <p>Seu ID da Sala:</p>
-    <div id="my-id">Carregando...</div>
-    <div id="copy-id">Clique para copiar o link de convite</div>
-    <hr style="width: 50%; margin: 20px 0;">
-    <p>Ou entre em uma sala:</p>
-    <input type="text" id="peer-id-input" placeholder="ID do amigo" style="padding: 10px; border-radius: 5px; border: none;">
-    <button class="btn" onclick="connectToPeer()">Entrar na Sala</button>
-</div>
+    <div class="card" id="menuScreen">
+        <h1>Damas Online</h1>
+        <div class="info-box">Regras: Peças comuns só comem para frente. Damas voam! Capturas múltiplas ativadas.</div>
+        <button onclick="criarSala()">Criar Sala</button>
+        <div style="width:100%; text-align:center; color:#94a3b8; font-size:0.9rem;">ou</div>
+        <input type="text" id="salaInput" placeholder="Código da Sala">
+        <button onclick="entrarSala()" style="background: #10b981;">Entrar em Sala</button>
+    </div>
 
-<div id="ui">
-    <div id="turn-display">Aguardando oponente...</div>
-    <div id="status">Sua cor: -</div>
-</div>
-
-<div id="board"></div>
+    <div class="card hidden" id="gameScreen">
+        <h1>Damas Online</h1>
+        <div id="status">Aguardando conexão...</div>
+        <div id="board"></div>
+        <div class="info-box" id="roomInfo">Código: ...</div>
+        <button onclick="location.reload()" style="background: #ef4444; padding: 8px;">Sair / Reiniciar</button>
+    </div>
 
 <script>
-    const boardElement = document.getElementById('board');
-    const statusElement = document.getElementById('status');
-    const turnDisplay = document.getElementById('turn-display');
-    const myIdDisplay = document.getElementById('my-id');
-    const lobby = document.getElementById('lobby');
-
-    let board = [];
-    let selectedSquare = null;
-    let validMoves = [];
-    let currentPlayer = 1; // 1 = Red, 2 = Black
-    let myColor = null;
     let peer, conn;
-    let gameActive = false;
+    let myRole = ''; 
+    let turn = 'p1'; 
+    let board = [];
+    let selectedPiece = null;
+    let validMoves = [];
+    let forcedPiece = null;
 
-    // Áudio Procedural
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function playSound(freq, type, duration) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
+    function initBoard() {
+        board = Array.from({ length: 8 }, () => Array(8).fill(0));
+        for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 8; c++) {
+                if ((r + c) % 2 === 1) board[r][c] = 2;
+            }
+        }
+        for (let r = 5; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if ((r + c) % 2 === 1) board[r][c] = 1;
+            }
+        }
+        return board;
     }
 
-    // Inicializar PeerJS
-    function initPeer() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const joinId = urlParams.get('room');
-
+    function criarSala() {
         peer = new Peer();
-        
         peer.on('open', (id) => {
-            myIdDisplay.innerText = id;
-            document.getElementById('copy-id').onclick = () => {
-                const url = window.location.origin + window.location.pathname + '?room=' + id;
-                navigator.clipboard.writeText(url);
-                alert("Link de convite copiado!");
-            };
-
-            if (joinId) {
-                connectToPeer(joinId);
-            }
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('roomInfo').innerText = `Seu Código: ${id}`;
+            document.getElementById('status').innerText = 'Aguardando oponente entrar...';
+            myRole = 'p1';
+            initBoard();
+            renderBoard();
         });
-
         peer.on('connection', (connection) => {
             conn = connection;
-            setupConn();
-            myColor = 1; // Quem hospeda é Vermelho
-            startGame();
+            setupConnection();
+            document.getElementById('status').innerText = 'Conectado! Sua vez (Vermelho).';
         });
     }
 
-    function connectToPeer(id) {
-        const targetId = id || document.getElementById('peer-id-input').value;
-        if (!targetId) return;
-        
-        conn = peer.connect(targetId);
-        setupConn();
-        myColor = 2; // Quem entra é Preto
-        startGame();
+    function entrarSala() {
+        const code = document.getElementById('salaInput').value.trim();
+        if (!code) return alert('Digite o código da sala!');
+        peer = new Peer();
+        peer.on('open', () => {
+            conn = peer.connect(code);
+            setupConnection();
+            myRole = 'p2';
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('roomInfo').innerText = `Conectado à sala`;
+            document.getElementById('status').innerText = 'Conectado! Vez do oponente (Amarelo).';
+            initBoard();
+            renderBoard();
+        });
     }
 
-    function setupConn() {
-        conn.on('open', () => {
-            lobby.style.display = 'none';
-            gameActive = true;
-            updateStatus();
-        });
-
+    function setupConnection() {
         conn.on('data', (data) => {
             if (data.type === 'move') {
-                executeMove(data.from, data.to, data.captures);
-                currentPlayer = myColor;
+                board = data.board;
+                turn = data.turn;
+                forcedPiece = data.forcedPiece;
+                renderBoard();
+                checkGameOver();
                 updateStatus();
-                playSound(200, 'sine', 0.1);
             }
         });
     }
 
-    function startGame() {
-        createBoard();
-        updateStatus();
-        lobby.style.display = 'none';
+    function updateStatus() {
+        const isMyTurn = (turn === myRole);
+        const corMinha = myRole === 'p1' ? 'Vermelho' : 'Amarelo';
+        const corVez = turn === 'p1' ? 'Vermelho' : 'Amarelo';
+        document.getElementById('status').innerText = isMyTurn ? `Sua vez (${corMinha})!` : `Vez do oponente (${corVez})...`;
     }
 
-    function createBoard() {
-        boardElement.innerHTML = '';
-        board = [];
+    function renderBoard() {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
         for (let r = 0; r < 8; r++) {
-            board[r] = [];
             for (let c = 0; c < 8; c++) {
-                const isDark = (r + c) % 2 !== 0;
                 const square = document.createElement('div');
-                square.className = `square ${isDark ? 'dark' : 'light'}`;
+                square.className = `square ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
                 square.dataset.row = r;
                 square.dataset.col = c;
-                square.onclick = () => onSquareClick(r, c);
-                boardElement.appendChild(square);
-                
-                let piece = 0;
-                if (isDark && r < 3) piece = 2;
-                if (isDark && r > 4) piece = 1;
-                
-                board[r][c] = { piece: piece, isKing: false };
-                updateSquareUI(r, c);
+
+                const val = board[r][c];
+                if (val !== 0) {
+                    const piece = document.createElement('div');
+                    piece.className = `piece ${val === 1 || val === 3 ? 'p1' : 'p2'} ${val === 3 || val === 4 ? 'king' : ''}`;
+                    square.appendChild(piece);
+                }
+
+                if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                    square.classList.add('selected');
+                }
+
+                if (validMoves.some(m => m.r === r && m.c === c)) {
+                    square.classList.add('highlight');
+                }
+
+                square.onclick = () => handleSquareClick(r, c);
+                boardEl.appendChild(square);
             }
         }
+        updateStatus();
     }
 
-    function updateSquareUI(r, c) {
-        const square = boardElement.children[r * 8 + c];
-        square.innerHTML = '';
-        const data = board[r][c];
-        if (data.piece !== 0) {
-            const pieceDiv = document.createElement('div');
-            pieceDiv.className = `piece p${data.piece} ${data.isKing ? 'king' : ''}`;
-            if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
-                pieceDiv.classList.add('selected');
-            }
-            square.appendChild(pieceDiv);
-        }
-        
-        if (validMoves.some(m => m.r === r && m.c === c)) {
-            square.classList.add('highlight');
-        } else {
-            square.classList.remove('highlight');
-        }
-    }
+    function handleSquareClick(r, c) {
+        if (turn !== myRole) return;
 
-    function onSquareClick(r, c) {
-        if (!gameActive || currentPlayer !== myColor) return;
+        const val = board[r][c];
+        const isMine = myRole === 'p1' ? (val === 1 || val === 3) : (val === 2 || val === 4);
 
-        const clicked = board[r][c];
-
-        // Se clicar em uma peça sua
-        if (clicked.piece === myColor) {
-            selectedSquare = { r, c };
-            validMoves = getValidMoves(r, c);
-            // Regra Brasileira: Se houver captura obrigatória em algum lugar, filtrar moves
-            const allCaptures = getAllPossibleCaptures(myColor);
-            if (allCaptures.length > 0) {
-                validMoves = validMoves.filter(m => m.isCapture);
-            }
-            refreshBoardUI();
-            playSound(400, 'triangle', 0.05);
+        if (forcedPiece && (forcedPiece.r !== r || forcedPiece.c !== c)) {
             return;
         }
 
-        // Se clicar em um destino válido
+        if (isMine) {
+            selectedPiece = { r, c };
+            validMoves = getValidMoves(r, c);
+            renderBoard();
+            return;
+        }
+
         const move = validMoves.find(m => m.r === r && m.c === c);
-        if (move) {
-            executeMove(selectedSquare, move, move.captures);
-            conn.send({ type: 'move', from: selectedSquare, to: move, captures: move.captures });
-            currentPlayer = (myColor === 1 ? 2 : 1);
-            selectedSquare = null;
-            validMoves = [];
-            updateStatus();
-            playSound(600, 'sine', 0.1);
+        if (move && selectedPiece) {
+             executarMovimento(selectedPiece.r, selectedPiece.c, move.r, move.c, move.captured);
         }
     }
 
     function getValidMoves(r, c) {
-        const piece = board[r][c];
-        const moves = [];
-        const directions = piece.isKing ? [[1,1],[1,-1],[-1,1],[-1,-1]] : 
-                          (piece.piece === 1 ? [[-1,1],[-1,-1]] : [[1,1],[1,-1]]);
-        
-        // Capturas (obrigatórias e em todas as direções para damas/comuns)
-        const captureDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
-        captureDirs.forEach(d => {
-            const nr = r + d[0], nc = c + d[1];
-            const tr = r + d[0]*2, tc = c + d[1]*2;
-            if (tr >= 0 && tr < 8 && tc >= 0 && tc < 8) {
-                const target = board[nr][nc];
-                if (target.piece !== 0 && target.piece !== piece.piece && board[tr][tc].piece === 0) {
-                    moves.push({ r: tr, c: tc, isCapture: true, captures: [{ r: nr, c: nc }] });
+        const val = board[r][c];
+        const isKing = val === 3 || val === 4;
+        const isP1 = (val === 1 || val === 3);
+        let moves = [];
+        let captures = [];
+
+        const fwdDirs = isP1 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
+        const allDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+        // Peças comuns capturam apenas para frente
+        if (!isKing) {
+            for (let d of fwdDirs) {
+                let midR = r + d[0], midC = c + d[1];
+                let landR = r + d[0]*2, landC = c + d[1]*2;
+                if (landR >= 0 && landR < 8 && landC >= 0 && landC < 8) {
+                    let midVal = board[midR][midC];
+                    let isOpponent = midVal !== 0 && (isP1 ? (midVal === 2 || midVal === 4) : (midVal === 1 || midVal === 3));
+                    if (isOpponent && board[landR][landC] === 0) {
+                        captures.push({ r: landR, c: landC, captured: {r: midR, c: midC} });
+                    }
                 }
             }
-        });
-
-        // Movimentos Simples (só se não houver captura obrigatória)
-        if (moves.length === 0) {
-            directions.forEach(d => {
-                const nr = r + d[0], nc = c + d[1];
-                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc].piece === 0) {
-                    moves.push({ r: nr, c: nc, isCapture: false });
+        } else {
+            // Dama voadora captura em qualquer direção
+            for (let d of allDirs) {
+                let foundOpponent = null;
+                let step = 1;
+                while (true) {
+                    let curR = r + d[0] * step;
+                    let curC = c + d[1] * step;
+                    if (curR < 0 || curR >= 8 || curC < 0 || curC >= 8) break;
+                    let curVal = board[curR][curC];
+                    if (curVal === 0) {
+                        if (foundOpponent) {
+                            captures.push({ r: curR, c: curC, captured: foundOpponent });
+                        }
+                    } else {
+                        let isOpponent = isP1 ? (curVal === 2 || curVal === 4) : (curVal === 1 || curVal === 3);
+                        if (isOpponent && !foundOpponent) {
+                            foundOpponent = { r: curR, c: curC };
+                        } else {
+                            break;
+                        }
+                    }
+                    step++;
                 }
-            });
+            }
+        }
+
+        if (captures.length > 0) return captures;
+        if (forcedPiece) return [];
+
+        // Movimentos normais
+        if (!isKing) {
+            for (let d of fwdDirs) {
+                let nextR = r + d[0], nextC = c + d[1];
+                if (nextR >= 0 && nextR < 8 && nextC >= 0 && nextC < 8 && board[nextR][nextC] === 0) {
+                    moves.push({ r: nextR, c: nextC, captured: null });
+                }
+            }
+        } else {
+            for (let d of allDirs) {
+                let step = 1;
+                while (true) {
+                    let nextR = r + d[0] * step;
+                    let nextC = c + d[1] * step;
+                    if (nextR < 0 || nextR >= 8 || nextC < 0 || nextC >= 8) break;
+                    if (board[nextR][nextC] === 0) {
+                        moves.push({ r: nextR, c: nextC, captured: null });
+                    } else {
+                        break;
+                    }
+                    step++;
+                }
+            }
         }
 
         return moves;
     }
 
-    function getAllPossibleCaptures(player) {
-        let captures = [];
-        for (let r = 0; r < 8; r++) {
-            for (let c = 0; c < 8; c++) {
-                if (board[r][c].piece === player) {
-                    const moves = getValidMoves(r, c);
-                    moves.forEach(m => { if (m.isCapture) captures.push(m); });
-                }
+    function executarMovimento(fromR, fromC, toR, toC, captured) {
+        let val = board[fromR][fromC];
+        board[fromR][fromC] = 0;
+        board[toR][toC] = val;
+
+        let didCapture = false;
+        if (captured) {
+            board[captured.r][captured.c] = 0;
+            didCapture = true;
+        }
+
+        if (val === 1 && toR === 0) board[toR][toC] = 3;
+        if (val === 2 && toR === 7) board[toR][toC] = 4;
+
+        if (didCapture) {
+            selectedPiece = { r: toR, c: toC };
+            let nextCaptures = getValidMoves(toR, toC).filter(m => m.captured !== null);
+            if (nextCaptures.length > 0) {
+                forcedPiece = { r: toR, c: toC };
+                validMoves = nextCaptures;
+                renderBoard();
+                return;
             }
         }
-        return captures;
+
+        forcedPiece = null;
+        selectedPiece = null;
+        validMoves = [];
+        turn = (turn === 'p1' ? 'p2' : 'p1');
+
+        renderBoard();
+        checkGameOver();
+
+        if (conn && conn.open) {
+            conn.send({ type: 'move', board, turn, forcedPiece });
+        }
     }
 
-    function executeMove(from, to, captures) {
-        const pieceData = board[from.r][from.c];
-        board[to.r][to.c] = { ...pieceData };
-        board[from.r][from.c] = { piece: 0, isKing: false };
-
-        if (captures) {
-            captures.forEach(cap => {
-                board[cap.r][cap.c] = { piece: 0, isKing: false };
-            });
-        }
-
-        // Promoção a Dama
-        if ((to.r === 0 && board[to.r][to.c].piece === 1) || (to.r === 7 && board[to.r][to.c].piece === 2)) {
-            board[to.r][to.c].isKing = true;
-        }
-
-        refreshBoardUI();
-    }
-
-    function refreshBoardUI() {
+    function checkGameOver() {
+        let p1Pieces = 0, p2Pieces = 0;
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 8; c++) {
-                updateSquareUI(r, c);
+                if (board[r][c] === 1 || board[r][c] === 3) p1Pieces++;
+                if (board[r][c] === 2 || board[r][c] === 4) p2Pieces++;
             }
         }
-    }
 
-    function updateStatus() {
-        const colorName = myColor === 1 ? 'Vermelho' : 'Preto';
-        statusElement.innerText = `Sua cor: ${colorName}`;
-        statusElement.style.color = myColor === 1 ? '#ff7675' : '#74b9ff';
-        
-        if (currentPlayer === myColor) {
-            turnDisplay.innerText = "SUA VEZ!";
-            turnDisplay.style.color = "#2ecc71";
-        } else {
-            turnDisplay.innerText = "Vez do oponente...";
-            turnDisplay.style.color = "#bdc3c7";
+        if (p1Pieces === 0) {
+            alert('Fim de jogo! Jogador Amarelo (P2) venceu!');
+            document.getElementById('status').innerText = 'Fim de Jogo: Amarelo Venceu!';
+        } else if (p2Pieces === 0) {
+            alert('Fim de jogo! Jogador Vermelho (P1) venceu!');
+            document.getElementById('status').innerText = 'Fim de Jogo: Vermelho Venceu!';
         }
     }
-
-    initPeer();
 </script>
-
 </body>
 </html>
