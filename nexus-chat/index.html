@@ -220,11 +220,27 @@
         </div>
     </div>
 
-    <!-- Modal Alerta Personalizado -->
+    <!-- Modal Alerta/Confirmação Personalizado -->
     <div id="alert-modal" class="fixed inset-0 bg-black/70 z-[200] hidden items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm border-t-4 border-[#5865f2] shadow-2xl">
-            <p id="alert-message" class="text-white font-medium mb-6 text-center"></p>
-            <button onclick="app.closeAlert()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition">OK</button>
+            <h3 id="alert-title" class="text-white font-bold mb-2 text-lg">Nexus Chat</h3>
+            <p id="alert-message" class="text-gray-300 font-medium mb-6"></p>
+            <div class="flex gap-3">
+                <button id="alert-cancel-btn" onclick="app.closeAlert(false)" class="hidden flex-1 bg-[#383a40] hover:bg-[#4e5058] text-white p-2.5 rounded font-bold transition" data-i18n="cancel">Cancelar</button>
+                <button id="alert-ok-btn" onclick="app.closeAlert(true)" class="flex-1 bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal GIF Picker -->
+    <div id="gif-modal" class="fixed inset-0 bg-black/70 z-[120] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-4 rounded-xl w-full max-w-lg h-[500px] flex flex-col shadow-2xl border border-white/10">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-white">Selecionar GIF</h3>
+                <button onclick="app.toggleGifPicker()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <input type="text" id="gif-search" placeholder="Pesquisar GIFs no Tenor..." class="w-full bg-[#1e1f22] p-3 rounded-lg text-white mb-4 outline-none focus:ring-2 focus:ring-[#5865f2]" oninput="app.searchGifs(this.value)">
+            <div id="gif-results" class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-2 custom-scrollbar flex-grow"></div>
         </div>
     </div>
 
@@ -566,16 +582,27 @@
                 this.renderContactList();
                 this.renderPendingRequests();
                 this.requestNotif();
+
+                // Conecta com amigos para receber mensagens pendentes
+                Object.keys(this.friends).forEach(fid => this.connectTo(fid));
             },
 
-            showAlert(msg) {
+            alertCallback: null,
+            showAlert(msg, title = "Nexus Chat", isConfirm = false, callback = null) {
                 const modal = document.getElementById('alert-modal');
+                document.getElementById('alert-title').innerText = title;
                 document.getElementById('alert-message').innerText = msg;
+                document.getElementById('alert-cancel-btn').classList.toggle('hidden', !isConfirm);
+                this.alertCallback = callback;
                 modal.style.display = 'flex';
             },
 
-            closeAlert() {
+            closeAlert(confirmed) {
                 document.getElementById('alert-modal').style.display = 'none';
+                if (this.alertCallback) {
+                    this.alertCallback(confirmed);
+                    this.alertCallback = null;
+                }
             },
 
             initPeer() {
@@ -634,15 +661,17 @@
                         this.showRemoteTyping(peerId, data.isTyping);
                     }
                     else if (data.type === 'call_upgrade_request') {
-                        if (confirm(`${this.friends[peerId]?.name} quer mudar para Chamada de Vídeo. Aceitar?`)) {
-                            c.send({ type: 'call_upgrade_accepted' });
-                            this.endCall();
-                            setTimeout(() => this.startCall('video'), 500);
-                        }
+                        this.showAlert(`${this.friends[peerId]?.name} quer mudar para Chamada de Vídeo. Aceitar?`, "Mudança de Chamada", true, (ok) => {
+                            if (ok) {
+                                c.send({ type: 'call_upgrade_accepted' });
+                                this.endCall();
+                                setTimeout(() => this.startCall('video'), 600);
+                            }
+                        });
                     }
                     else if (data.type === 'call_upgrade_accepted') {
                         this.endCall();
-                        setTimeout(() => this.startCall('video'), 500);
+                        setTimeout(() => this.startCall('video'), 600);
                     }
                     else if (data.type === 'call_rejected') {
                         this.stopRingtone();
@@ -1164,20 +1193,22 @@
         },
 
         removeFriend(id) {
-            if (!confirm(`Deseja remover ${this.friends[id]?.name}? Isso apagará todo o histórico de conversas.`)) return;
-            
-            delete this.friends[id];
-            delete this.chats[id];
-            
-            this.saveFriends();
-            localStorage.setItem('nexus_chats', JSON.stringify(this.chats));
-            
-            if (this.activeFriendId === id) {
-                this.closeCurrentChat();
-            }
-            
-            this.renderContactList();
-            this.showToast("Amigo removido.");
+            this.showAlert(`Deseja remover ${this.friends[id]?.name}? Isso apagará todo o histórico de conversas.`, "Remover Amigo", true, (confirmed) => {
+                if (!confirmed) return;
+                
+                delete this.friends[id];
+                delete this.chats[id];
+                
+                this.saveFriends();
+                localStorage.setItem('nexus_chats', JSON.stringify(this.chats));
+                
+                if (this.activeFriendId === id) {
+                    this.closeCurrentChat();
+                }
+                
+                this.renderContactList();
+                this.showToast("Amigo removido.");
+            });
         },
 
             saveFriends() {
@@ -1423,42 +1454,34 @@
             },
 
             toggleGifPicker() {
-                let picker = document.getElementById('gif-picker');
-                if (picker) {
-                    picker.remove();
-                    return;
-                }
-                picker = document.createElement('div');
-                picker.id = 'gif-picker';
-                picker.className = "absolute bottom-16 left-4 right-4 bg-[#2b2d31] border border-white/10 rounded-lg shadow-2xl z-50 p-3 flex flex-col gap-3";
-                picker.innerHTML = `
-                    <input type="text" id="gif-search" placeholder="Pesquisar GIFs..." class="w-full bg-[#1e1f22] p-2 rounded text-white text-sm" oninput="app.searchGifs(this.value)">
-                    <div id="gif-results" class="grid grid-cols-3 gap-2 max-h-60 overflow-y-auto custom-scrollbar"></div>
-                `;
-                document.querySelector('.chat-area').appendChild(picker);
-                this.searchGifs(''); // Trending
+                const modal = document.getElementById('gif-modal');
+                const isHidden = modal.style.display === 'none' || !modal.style.display;
+                modal.style.display = isHidden ? 'flex' : 'none';
+                if (isHidden) this.searchGifs('');
             },
 
             async searchGifs(q) {
-                const res = await fetch(`https://tenor.googleapis.com/v2/search?q=${q || 'trending'}&key=LIVDSRZRA1Z0&client_key=nexus_chat&limit=12`);
-                const data = await res.json();
-                const container = document.getElementById('gif-results');
-                if (!container) return;
-                container.innerHTML = '';
-                data.results.forEach(g => {
-                    const img = document.createElement('img');
-                    img.src = g.media_formats.tinygif.url;
-                    img.className = "w-full aspect-square object-cover rounded cursor-pointer hover:scale-105 transition";
-                    img.onclick = () => {
-                        this.finalizeSend(this.activeFriendId, {
-                            id: Date.now(), sender: this.config.name, text: '', isMe: true, isFile: true,
-                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                            fileData: { name: 'GIF', fileType: 'image/gif', content: g.media_formats.gif.url }
-                        });
-                        document.getElementById('gif-picker').remove();
-                    };
-                    container.appendChild(img);
-                });
+                try {
+                    const res = await fetch(`https://tenor.googleapis.com/v2/search?q=${q || 'trending'}&key=LIVDSRZRA1Z0&client_key=nexus_chat&limit=16`);
+                    const data = await res.json();
+                    const container = document.getElementById('gif-results');
+                    if (!container) return;
+                    container.innerHTML = '';
+                    data.results.forEach(g => {
+                        const img = document.createElement('img');
+                        img.src = g.media_formats.tinygif.url;
+                        img.className = "w-full aspect-video object-cover rounded cursor-pointer hover:opacity-80 transition bg-[#1e1f22]";
+                        img.onclick = () => {
+                            this.finalizeSend(this.activeFriendId, {
+                                id: Date.now(), sender: this.config.name, text: '', isMe: true, isFile: true,
+                                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                                fileData: { name: 'GIF', fileType: 'image/gif', content: g.media_formats.gif.url }
+                            });
+                            this.toggleGifPicker();
+                        };
+                        container.appendChild(img);
+                    });
+                } catch(e) { console.error("Erro GIF:", e); }
             },
 
             copyInvite() {
