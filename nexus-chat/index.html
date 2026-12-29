@@ -15,10 +15,10 @@
             --discord-text: #dbdee1;
             --discord-hover: #35373c;
         }
-        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'gg sans', 'Noto Sans', sans-serif; }
-        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100vh; flex-shrink: 0; }
-        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100vh; background-color: var(--discord-dark); }
-        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; }
+        body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'gg sans', 'Noto Sans', sans-serif; height: 100dvh; }
+        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); }
+        .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; font-size: 16px; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
         #video-grid { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; padding: 20px; place-items: center; }
@@ -67,12 +67,12 @@
     <div id="mobile-overlay" class="mobile-overlay" onclick="app.toggleSidebar()"></div>
 
     <div id="sidebar" class="sidebar flex flex-col border-r border-[#1e1f22]">
-        <div class="p-4 shadow-sm font-bold flex justify-between items-center bg-[#2b2d31] border-b border-[#1e1f22]">
+        <div class="p-4 shadow-sm font-bold flex justify-between items-center bg-[#2b2d31] border-b border-[#1e1f22] flex-shrink-0">
             <span>Nexus Chat</span>
             <button onclick="app.toggleSidebar()" class="md:hidden"><i class="fas fa-times"></i></button>
         </div>
         
-        <div class="p-3">
+        <div class="flex-grow overflow-y-auto p-3 custom-scrollbar">
             <div class="grid grid-cols-2 gap-2 mb-4">
                 <button onclick="app.openAddFriendModal()" class="bg-[#5865f2] text-xs font-bold py-2.5 px-2 rounded hover:bg-[#4752c4] transition flex items-center justify-center gap-1.5 text-white">
                     <i class="fas fa-user-plus"></i><span data-i18n="addFriend">Add Amigo</span>
@@ -81,6 +81,14 @@
                     <i class="fas fa-copy"></i><span data-i18n="copyId">Meu ID</span>
                 </button>
             </div>
+
+            <div id="pending-requests-section" class="mb-4 hidden">
+                <div class="text-xs font-bold text-amber-400 mb-2 uppercase flex items-center gap-2">
+                    <i class="fas fa-clock"></i> <span data-i18n="pendingReqs">Pedidos Pendentes</span>
+                </div>
+                <div id="pending-list" class="space-y-1"></div>
+            </div>
+
             <div class="text-xs font-bold text-gray-400 mb-2 uppercase" data-i18n="directMessages">Mensagens Diretas</div>
             <div id="contact-list" class="space-y-1"></div>
         </div>
@@ -244,7 +252,9 @@
                 friendAdded: "agora é seu amigo!",
                 reqDeclined: "Pedido recusado.",
                 callNoFriend: "Selecione uma conversa com amigo primeiro.",
-                nameLocked: "O nome é salvo permanentemente no dispositivo."
+                nameLocked: "O nome é salvo permanentemente no dispositivo.",
+                friendReqMsg: "quer adicionar você como amigo.",
+                pendingReqs: "Pedidos Pendentes"
             },
             en: {
                 welcome: "Welcome to Nexus!",
@@ -270,7 +280,9 @@
                 friendAdded: "is now your friend!",
                 reqDeclined: "Request declined.",
                 callNoFriend: "Select a friend conversation first.",
-                nameLocked: "Name is permanently saved on this device."
+                nameLocked: "Name is permanently saved on this device.",
+                friendReqMsg: "wants to add you as a friend.",
+                pendingReqs: "Pending Requests"
             },
             es: {
                 welcome: "¡Bienvenido a Nexus!",
@@ -296,7 +308,9 @@
                 friendAdded: "¡ahora es tu amigo!",
                 reqDeclined: "Solicitud rechazada.",
                 callNoFriend: "Selecciona una conversación con un amigo primero.",
-                nameLocked: "El nombre queda guardado en el dispositivo."
+                nameLocked: "El nombre queda guardado en el dispositivo.",
+                friendReqMsg: "quiere añadirte como amigo.",
+                pendingReqs: "Solicitudes Pendientes"
             },
             fr: {
                 welcome: "Bienvenue sur Nexus!",
@@ -417,6 +431,7 @@
             },
             friends: JSON.parse(localStorage.getItem('nexus_friends') || '{}'), // { id: { name, lastMsg, unread } }
             chats: JSON.parse(localStorage.getItem('nexus_chats') || '{}'), // { friendId: [ { sender, text, isMe, time, isFile, data } ] }
+            pendingRequests: JSON.parse(localStorage.getItem('nexus_pending_reqs') || '[]'), // [ { id, name } ]
             activeFriendId: null,
             pendingFriendReq: null,
 
@@ -479,6 +494,7 @@
 
                 this.initPeer();
                 this.renderContactList();
+                this.renderPendingRequests();
             },
 
             initPeer() {
@@ -526,9 +542,18 @@
                 c.on('data', async (data) => {
                     if (data.type === 'friend_request') {
                         this.pendingFriendReq = { id: data.id, name: data.name };
+                        
+                        // Adiciona aos pedidos pendentes se não existir
+                        if (!this.pendingRequests.find(r => r.id === data.id)) {
+                            this.pendingRequests.push(this.pendingFriendReq);
+                            localStorage.setItem('nexus_pending_reqs', JSON.stringify(this.pendingRequests));
+                            this.renderPendingRequests();
+                        }
+
                         const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                        document.getElementById('friend-req-text').innerText = `${data.name} (#${data.id}) quer adicionar você como amigo.`;
+                        document.getElementById('friend-req-text').innerText = `${data.name} (#${data.id}) ${dict.friendReqMsg || 'quer adicionar você como amigo.'}`;
                         document.getElementById('friend-req-modal').style.display = 'flex';
+                        this.notify(data.name, dict.friendReqMsg || "Novo pedido de amizade!");
                     }
                     else if (data.type === 'friend_response') {
                         const dict = i18nDict[this.config.lang] || i18nDict.pt;
@@ -603,11 +628,17 @@
                 });
             },
 
-            acceptFriendRequest() {
-                if (!this.pendingFriendReq) return;
-                const { id, name } = this.pendingFriendReq;
+            acceptFriendRequest(targetReq = null) {
+                const req = targetReq || this.pendingFriendReq;
+                if (!req) return;
+                const { id, name } = req;
                 this.friends[id] = { name, lastMsg: 'Amigos agora!', unread: 0 };
                 this.saveFriends();
+                
+                // Remove da lista de pendentes
+                this.pendingRequests = this.pendingRequests.filter(r => r.id !== id);
+                localStorage.setItem('nexus_pending_reqs', JSON.stringify(this.pendingRequests));
+                this.renderPendingRequests();
                 this.renderContactList();
 
                 this.connectTo(id, (conn) => {
@@ -624,9 +655,16 @@
                 this.openChat(id);
             },
 
-            rejectFriendRequest() {
-                if (this.pendingFriendReq) {
-                    const { id } = this.pendingFriendReq;
+            rejectFriendRequest(targetReq = null) {
+                const req = targetReq || this.pendingFriendReq;
+                if (req) {
+                    const { id } = req;
+                    
+                    // Remove da lista de pendentes
+                    this.pendingRequests = this.pendingRequests.filter(r => r.id !== id);
+                    localStorage.setItem('nexus_pending_reqs', JSON.stringify(this.pendingRequests));
+                    this.renderPendingRequests();
+
                     this.connectTo(id, (conn) => {
                         conn.send({
                             type: 'friend_response',
@@ -825,6 +863,31 @@
                 });
 
                 container.scrollTop = container.scrollHeight;
+            },
+
+            renderPendingRequests() {
+                const list = document.getElementById('pending-list');
+                const section = document.getElementById('pending-requests-section');
+                list.innerHTML = '';
+                
+                if (this.pendingRequests.length === 0) {
+                    section.classList.add('hidden');
+                    return;
+                }
+
+                section.classList.remove('hidden');
+                this.pendingRequests.forEach(req => {
+                    const item = document.createElement('div');
+                    item.className = "bg-[#232428] p-2 rounded flex flex-col gap-2 border border-amber-500/30";
+                    item.innerHTML = `
+                        <div class="text-xs font-bold truncate">${req.name} <span class="text-gray-500">#${req.id}</span></div>
+                        <div class="flex gap-1">
+                            <button onclick="app.acceptFriendRequest({id:'${req.id}', name:'${req.name}'})" class="flex-1 bg-green-600 hover:bg-green-500 text-[10px] py-1 rounded text-white font-bold">ACEITAR</button>
+                            <button onclick="app.rejectFriendRequest({id:'${req.id}'})" class="flex-1 bg-red-600/80 hover:bg-red-600 text-[10px] py-1 rounded text-white font-bold">RECUSAR</button>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
             },
 
             renderContactList() {
