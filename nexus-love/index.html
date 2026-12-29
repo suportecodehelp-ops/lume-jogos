@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexus Love - Rikelve & Emma</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg: #fff5f5;
+            --primary: #ff85a2;
+            --secondary: #ffb3c1;
+            --me-bg: #ff85a2;
+            --her-bg: #ffffff;
+            --text: #4a4a4a;
+            --accent: #ff4d6d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body {
+            background-color: var(--bg);
+            background-image: radial-gradient(#ffcad4 1px, transparent 1px);
+            background-size: 20px 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #setup-screen {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(255, 133, 162, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            max-width: 400px;
+            width: 100%;
+        }
+
+        h1 { color: var(--accent); margin-bottom: 10px; font-size: 24px; }
+        p { color: var(--text); margin-bottom: 20px; font-size: 14px; }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 2px solid var(--secondary);
+            border-radius: 12px;
+            outline: none;
+            font-size: 16px;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, background 0.2s;
+            margin: 5px;
+        }
+
+        button:hover { background: var(--accent); transform: scale(1.02); }
+        button:active { transform: scale(0.98); }
+
+        /* Chat Area */
+        #chat-container {
+            display: none;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: white;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+
+        .status-dot {
+            width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+            margin-right: 5px; background: #ccc;
+        }
+        .online { background: #4ade80; box-shadow: 0 0 5px #4ade80; }
+
+        #messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .msg {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            position: relative;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            line-height: 1.4;
+        }
+
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .msg.me {
+            align-self: flex-end;
+            background: var(--me-bg);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg.her {
+            align-self: flex-start;
+            background: var(--her-bg);
+            color: var(--text);
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .translation {
+            display: block;
+            font-size: 0.85em;
+            margin-top: 5px;
+            opacity: 0.8;
+            font-style: italic;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            padding-top: 5px;
+        }
+
+        .msg.me .translation { border-top-color: rgba(255,255,255,0.3); }
+
+        /* Controls */
+        #input-area {
+            background: white;
+            padding: 15px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            border-top: 1px solid #eee;
+        }
+
+        #message-input { flex: 1; border: 1px solid #ddd; padding: 12px; border-radius: 25px; }
+
+        #emoji-shelf {
+            display: none;
+            position: absolute;
+            bottom: 80px;
+            left: 15px;
+            background: white;
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            grid-template-columns: repeat(6, 1fr);
+            gap: 5px;
+            z-index: 20;
+        }
+
+        .emoji-btn { font-size: 24px; cursor: pointer; border: none; background: none; }
+
+        /* Mini Game */
+        #game-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .game-board {
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+        }
+
+        .cell {
+            background: #f0f0f0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            cursor: pointer;
+        }
+
+        .cell:hover { background: #e0e0e0; }
+
+        #notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Tela de Configuração Inicial -->
+    <div id="setup-screen">
+        <div class="glass-card">
+            <h1>❤️ Nexus Love</h1>
+            <p>Conecte-se com o amor da sua vida</p>
+            <input type="text" id="username" placeholder="Seu nome (ex: Rikelve)">
+            <select id="my-lang">
+                <option value="pt-BR">Eu falo Português</option>
+                <option value="en-US">I speak English</option>
+            </select>
+            <div id="connection-controls">
+                <button onclick="startHost()">Criar Nova Sala</button>
+                <div style="margin: 15px 0; opacity: 0.5;">— ou —</div>
+                <input type="text" id="peer-id-input" placeholder="Cole o código dela aqui">
+                <button onclick="connectToPeer()">Entrar na Sala</button>
+            </div>
+            <p id="status-text" style="margin-top: 15px; font-weight: bold;"></p>
+        </div>
+    </div>
+
+    <!-- Interface do Chat -->
+    <div id="chat-container">
+        <header>
+            <div>
+                <span id="status-dot" class="status-dot"></span>
+                <strong id="partner-name">Aguardando...</strong>
+            </div>
+            <div>
+                <button onclick="toggleGame()" style="padding: 5px 10px; font-size: 12px;">🎮 Jogo</button>
+                <button id="copy-btn" onclick="copyInvite()" style="padding: 5px 10px; font-size: 12px; background: var(--secondary);">🔗 Convite</button>
+            </div>
+        </header>
+
+        <div id="messages"></div>
+
+        <div id="emoji-shelf">
+            <button class="emoji-btn" onclick="addEmoji('❤️')">❤️</button>
+            <button class="emoji-btn" onclick="addEmoji('🥰')">🥰</button>
+            <button class="emoji-btn" onclick="addEmoji('😘')">😘</button>
+            <button class="emoji-btn" onclick="addEmoji('✨')">✨</button>
+            <button class="emoji-btn" onclick="addEmoji('🌸')">🌸</button>
+            <button class="emoji-btn" onclick="addEmoji('💍')">💍</button>
+        </div>
+
+        <div id="input-area">
+            <button onclick="document.getElementById('emoji-shelf').style.display = document.getElementById('emoji-shelf').style.display === 'grid' ? 'none' : 'grid'" style="background: none; font-size: 20px;">😊</button>
+            <input type="text" id="message-input" placeholder="Escreva uma mensagem..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button onclick="sendMessage()">Enviar</button>
+        </div>
+    </div>
+
+    <!-- Jogo da Velha Overlay -->
+    <div id="game-overlay">
+        <div style="text-align: center;">
+            <h2 style="color: white; margin-bottom: 10px;">Jogo da Velha</h2>
+            <div class="game-board" id="board">
+                <div class="cell" onclick="makeMove(0)"></div>
+                <div class="cell" onclick="makeMove(1)"></div>
+                <div class="cell" onclick="makeMove(2)"></div>
+                <div class="cell" onclick="makeMove(3)"></div>
+                <div class="cell" onclick="makeMove(4)"></div>
+                <div class="cell" onclick="makeMove(5)"></div>
+                <div class="cell" onclick="makeMove(6)"></div>
+                <div class="cell" onclick="makeMove(7)"></div>
+                <div class="cell" onclick="makeMove(8)"></div>
+            </div>
+            <button onclick="toggleGame()" style="margin-top: 20px; background: white; color: black;">Fechar</button>
+            <button onclick="resetGame()" style="margin-top: 20px; background: var(--accent);">Reiniciar</button>
+        </div>
+    </div>
+
+    <script>
+        let peer;
+        let conn;
+        let myId;
+        let myName;
+        let myLang;
+        let partnerLang;
+        let partnerName;
+        let gameState = Array(9).fill(null);
+        let myTurn = false;
+        let mySymbol = 'X';
+
+        // Sons Procedurais
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'sent') {
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+            } else {
+                osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.1);
+            }
+            
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // Inicialização
+        function initPeer() {
+            return new Promise((resolve) => {
+                peer = new Peer();
+                peer.on('open', (id) => {
+                    myId = id;
+                    resolve(id);
+                });
+                peer.on('connection', (connection) => {
+                    handleConnection(connection);
+                });
+            });
+        }
+
+        async function startHost() {
+            myName = document.getElementById('username').value || "Usuário";
+            myLang = document.getElementById('my-lang').value;
+            if(!myName) return alert("Por favor, digite seu nome");
+
+            document.getElementById('status-text').innerText = "Iniciando servidor...";
+            await initPeer();
+            
+            const inviteLink = window.location.href.split('?')[0] + "?join=" + myId;
+            document.getElementById('status-text').innerHTML = `Aguardando conexão...<br><small style="font-size:10px">${myId}</small>`;
+            
+            // Se o link já tem o ID (ao abrir pelo convite)
+            checkUrlParams();
+        }
+
+        function connectToPeer() {
+            const targetId = document.getElementById('peer-id-input').value;
+            if (!targetId) return alert("Cole o código do parceiro");
+            
+            myName = document.getElementById('username').value || "Usuário";
+            myLang = document.getElementById('my-lang').value;
+            
+            initPeer().then(() => {
+                const connection = peer.connect(targetId);
+                handleConnection(connection);
+            });
+        }
+
+        function handleConnection(connection) {
+            conn = connection;
+            conn.on('open', () => {
+                // Enviar handshake inicial
+                conn.send({ 
+                    type: 'handshake', 
+                    name: myName, 
+                    lang: myLang 
+                });
+                
+                document.getElementById('setup-screen').style.display = 'none';
+                document.getElementById('chat-container').style.display = 'flex';
+                document.getElementById('status-dot').classList.add('online');
+                
+                if (Notification.permission !== "granted") {
+                    Notification.requestPermission();
+                }
+            });
+
+            conn.on('data', (data) => {
+                if (data.type === 'handshake') {
+                    partnerName = data.name;
+                    partnerLang = data.lang;
+                    document.getElementById('partner-name').innerText = partnerName;
+                } else if (data.type === 'chat') {
+                    receiveMessage(data);
+                } else if (data.type === 'game') {
+                    handleGameData(data);
+                }
+            });
+
+            conn.on('close', () => {
+                alert("Conexão perdida.");
+                location.reload();
+            });
+        }
+
+        // Chat e Tradução
+        async function sendMessage() {
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text || !conn) return;
+
+            input.value = '';
+            playSound('sent');
+
+            // Traduzir para o parceiro antes de enviar
+            let translated = text;
+            try {
+                const targetLanguageName = partnerLang === 'en-US' ? 'English' : 'Portuguese';
+                translated = await window.parent.ia(`Translate the following text to ${targetLanguageName}, maintain emojis and tone: "${text}"`);
+            } catch (e) {
+                console.error("Erro na tradução", e);
+            }
+
+            const messageData = {
+                type: 'chat',
+                original: text,
+                translated: translated,
+                sender: myName
+            };
+
+            conn.send(messageData);
+            appendMessage(text, translated, 'me');
+        }
+
+        function receiveMessage(data) {
+            playSound('received');
+            appendMessage(data.translated, data.original, 'her');
+            
+            if (document.hidden) {
+                new Notification(`Nexus Love: ${partnerName}`, {
+                    body: data.translated,
+                    icon: 'https://cdn-icons-png.flaticon.com/512/2589/2589175.png'
+                });
+            }
+        }
+
+        function appendMessage(mainText, subText, side) {
+            const container = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = `msg ${side}`;
+            
+            // Se as línguas forem diferentes, mostra a tradução
+            const showTranslation = myLang !== partnerLang;
+
+            div.innerHTML = `
+                <div>${mainText}</div>
+                ${showTranslation ? `<span class="translation">${subText}</span>` : ''}
+            `;
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Utilitários
+        function addEmoji(emoji) {
+            const input = document.getElementById('message-input');
+            input.value += emoji;
+            document.getElementById('emoji-shelf').style.display = 'none';
+            input.focus();
+        }
+
+        function copyInvite() {
+            const id = myId || document.getElementById('peer-id-input').value;
+            const url = window.location.href.split('?')[0] + "?join=" + id;
+            navigator.clipboard.writeText(url);
+            const btn = document.getElementById('copy-btn');
+            btn.innerText = "✅ Copiado!";
+            setTimeout(() => btn.innerText = "🔗 Convite", 2000);
+        }
+
+        function checkUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const joinId = params.get('join');
+            if (joinId) {
+                document.getElementById('peer-id-input').value = joinId;
+                document.getElementById('status-text').innerText = "Link de convite detectado!";
+            }
+        }
+
+        // Jogo da Velha Online
+        function toggleGame() {
+            const overlay = document.getElementById('game-overlay');
+            overlay.style.display = overlay.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function makeMove(idx) {
+            if (!myTurn || gameState[idx] || !conn) return;
+
+            gameState[idx] = mySymbol;
+            updateBoard();
+            conn.send({ type: 'game', action: 'move', index: idx, symbol: mySymbol });
+            myTurn = false;
+            checkWinner();
+        }
+
+        function handleGameData(data) {
+            if (data.action === 'move') {
+                gameState[data.index] = data.symbol;
+                myTurn = true;
+                updateBoard();
+                checkWinner();
+            } else if (data.action === 'reset') {
+                gameState = Array(9).fill(null);
+                updateBoard();
+                myTurn = (mySymbol === 'O'); // Quem não reiniciou começa? Ou lógica fixa
+            }
+        }
+
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            gameState.forEach((val, i) => {
+                cells[i].innerText = val || '';
+                cells[i].style.color = val === 'X' ? 'var(--accent)' : 'blue';
+            });
+        }
+
+        function resetGame() {
+            gameState = Array(9).fill(null);
+            updateBoard();
+            conn.send({ type: 'game', action: 'reset' });
+        }
+
+        function checkWinner() {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let combo of wins) {
+                if (gameState[combo[0]] && gameState[combo[0]] === gameState[combo[1]] && gameState[combo[0]] === gameState[combo[2]]) {
+                    alert("Temos um vencedor: " + gameState[combo[0]]);
+                    return;
+                }
+            }
+        }
+
+        // Início
+        checkUrlParams();
+        // Definir quem começa o jogo (Host é X, Guest é O)
+        peer && peer.on('open', () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('join')) {
+                mySymbol = 'O';
+                myTurn = false;
+            } else {
+                mySymbol = 'X';
+                myTurn = true;
+            }
+        });
+
+    </script>
+</body>
+</html>
