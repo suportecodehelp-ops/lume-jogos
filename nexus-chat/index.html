@@ -16,8 +16,8 @@
             --discord-hover: #35373c;
         }
         body { background-color: var(--discord-dark); color: var(--discord-text); overflow: hidden; font-family: 'gg sans', 'Noto Sans', sans-serif; height: 100dvh; }
-        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; }
-        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); }
+        .sidebar { background-color: var(--discord-sidebar); width: 260px; height: 100dvh; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; height: 100dvh; background-color: var(--discord-dark); min-width: 0; }
         .message-input { background-color: #383a40; border-radius: 8px; border: none; color: white; padding: 10px 15px; width: 100%; font-size: 16px; }
         .message-input:focus { outline: none; }
         .badge { background: #f23f43; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; position: absolute; top: -5px; right: -5px; }
@@ -29,8 +29,9 @@
         .zoom-img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .mobile-overlay { display: none; }
         @media (max-width: 768px) {
-            .sidebar { position: fixed; left: -260px; transition: 0.3s; z-index: 50; }
+            .sidebar { position: fixed; left: -260px; transition: 0.3s; z-index: 50; height: 100dvh; }
             .sidebar.active { left: 0; }
+            .chat-area { width: 100%; height: 100dvh; }
             .mobile-overlay.active { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; }
         }
         ::-webkit-scrollbar { width: 8px; }
@@ -198,6 +199,16 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal Alerta Personalizado -->
+    <div id="alert-modal" class="fixed inset-0 bg-black/70 z-[200] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm border-t-4 border-[#5865f2] shadow-2xl">
+            <p id="alert-message" class="text-white font-medium mb-6 text-center"></p>
+            <button onclick="app.closeAlert()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition">OK</button>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[300] pointer-events-none flex flex-col gap-2"></div>
 
     <!-- Modal Chamada Recebida -->
     <div id="incoming-call-modal" class="fixed inset-0 bg-black/80 z-[150] hidden items-center justify-center p-4">
@@ -495,7 +506,7 @@
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
                 if (!isAuto) {
                     const nameInput = document.getElementById('user-name').value.trim();
-                    if (!nameInput) return alert(dict.namePrompt || "Por favor, digite seu nome.");
+                    if (!nameInput) return this.showAlert(dict.namePrompt || "Por favor, digite seu nome.");
                     this.config.name = nameInput;
                     localStorage.setItem('nexus_name', this.config.name);
                 }
@@ -512,6 +523,17 @@
                 this.initPeer();
                 this.renderContactList();
                 this.renderPendingRequests();
+                this.requestNotif();
+            },
+
+            showAlert(msg) {
+                const modal = document.getElementById('alert-modal');
+                document.getElementById('alert-message').innerText = msg;
+                modal.style.display = 'flex';
+            },
+
+            closeAlert() {
+                document.getElementById('alert-modal').style.display = 'none';
             },
 
             initPeer() {
@@ -570,8 +592,6 @@
                         }
 
                         const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                        document.getElementById('friend-req-text').innerText = `${data.name} (#${data.id}) ${dict.friendReqMsg || 'quer adicionar você como amigo.'}`;
-                        document.getElementById('friend-req-modal').style.display = 'flex';
                         this.notify(data.name, dict.friendReqMsg || "Novo pedido de amizade!");
                     }
                     else if (data.type === 'friend_response') {
@@ -580,10 +600,10 @@
                             this.friends[data.id] = { name: data.name, lastMsg: dict.friendsNow || 'Amigos agora!', unread: 0 };
                             this.saveFriends();
                             this.renderContactList();
-                            alert(`${data.name} ${dict.friendAdded}`);
+                            this.showAlert(`${data.name} ${dict.friendAdded}`);
                             this.openChat(data.id);
                         } else {
-                            alert(dict.reqDeclined);
+                            this.showAlert(dict.reqDeclined);
                         }
                     }
                     else if (data.type === 'text') {
@@ -634,14 +654,14 @@
                 const friendId = document.getElementById('friend-id-input').value.trim().toUpperCase();
                 if (!friendId) return;
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                if (friendId === this.config.id) return alert(dict.ownIdError || "Você não pode adicionar seu próprio ID.");
+                if (friendId === this.config.id) return this.showAlert(dict.ownIdError || "Você não pode adicionar seu próprio ID.");
                 this.connectTo(friendId, (conn) => {
                     conn.send({
                         type: 'friend_request',
                         id: this.config.id,
                         name: this.config.name
                     });
-                    alert(dict.reqSent);
+                    this.showAlert(dict.reqSent);
                     this.closeAddFriendModal();
                 });
             },
@@ -960,7 +980,7 @@
             async startCall(type) {
                 if (!this.activeFriendId) {
                     const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                    return alert(dict.callNoFriend);
+                    return this.showAlert(dict.callNoFriend);
                 }
 
                 try {
@@ -988,7 +1008,7 @@
                     call.on('close', () => this.endCall());
                 } catch(err) {
                     const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                    alert((dict.mediaError || "Não foi possível acessar a câmera ou microfone: ") + err.message);
+                    this.showAlert((dict.mediaError || "Não foi possível acessar a câmera ou microfone: ") + err.message);
                 }
             },
 
@@ -1020,7 +1040,8 @@
 
                     this.currentCall.on('close', () => this.endCall());
                 } catch(err) {
-                    alert("Erro ao atender chamada: " + err.message);
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                    this.showAlert((dict.mediaError || "Erro ao atender chamada: ") + err.message);
                 }
             },
 
@@ -1068,9 +1089,24 @@
                 document.title = totalUnread > 0 ? `(${totalUnread}) Nexus Chat` : 'Nexus Chat';
                 
                 this.playSound();
+                this.showToast(`${user}: ${msg}`);
+                if (navigator.vibrate) navigator.vibrate(200);
                 if (Notification.permission === 'granted' && document.hidden) {
-                    new Notification(`Nexus: ${user}`, { body: msg });
+                    try { new Notification(`Nexus: ${user}`, { body: msg }); } catch(e) {}
                 }
+            },
+
+            showToast(msg) {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = "bg-[#5865f2] text-white px-4 py-2 rounded-full shadow-lg text-sm font-bold animate-bounce pointer-events-auto border border-white/20";
+                toast.innerText = msg;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.classList.remove('animate-bounce');
+                    toast.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                    setTimeout(() => toast.remove(), 500);
+                }, 3000);
             },
 
             playSound() {
@@ -1097,7 +1133,7 @@
             copyInvite() {
                 navigator.clipboard.writeText(this.config.id);
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
-                alert(`${dict.idCopied} (${this.config.id})`);
+                this.showAlert(`${dict.idCopied} (${this.config.id})`);
             },
 
             linkify(text) {
