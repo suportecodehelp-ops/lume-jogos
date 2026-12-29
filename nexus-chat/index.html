@@ -27,8 +27,10 @@
         .call-ui { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; width: 100%; height: 100%; }
         .remote-stream-container { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16/9; background: #000; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
         .local-stream-mini { position: absolute; bottom: 20px; right: 20px; width: 120px; aspect-ratio: 16/9; background: #222; border-radius: 8px; border: 2px solid var(--discord-accent); z-index: 10; transform: scaleX(-1); object-fit: cover; }
-        .voice-avatar { width: 150px; height: 150px; border-radius: 50%; background: var(--discord-accent); display: flex; align-items: center; justify-content: center; font-size: 60px; color: white; border: 4px solid #fff; box-shadow: 0 0 20px rgba(88,101,242,0.4); }
+        .voice-avatar { width: 150px; height: 150px; border-radius: 50%; background: var(--discord-accent); display: flex; align-items: center; justify-content: center; font-size: 60px; color: white; border: 4px solid #fff; box-shadow: 0 0 20px rgba(88,101,242,0.4); overflow: hidden; }
+        .voice-avatar img { width: 100%; height: 100%; object-fit: cover; }
         video { width: 100%; height: 100%; object-fit: cover; }
+        .offline-tag { background: rgba(242, 63, 67, 0.1); border-left: 2px solid #f23f43; padding: 2px 8px; font-size: 11px; color: #f23f43; margin-bottom: 4px; border-radius: 0 4px 4px 0; font-weight: bold; }
         .zoom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
         .zoom-modal.active { display: flex; }
         .zoom-img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -49,6 +51,15 @@
     <div id="setup-screen" class="fixed inset-0 bg-[#313338] z-[100] flex items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
             <h1 class="text-3xl font-bold mb-6 text-white">Nexus Chat</h1>
+            <div class="mb-6 flex flex-col items-center">
+                <label class="block text-xs font-bold text-gray-400 mb-2 uppercase w-full text-left">Avatar de Perfil</label>
+                <label class="cursor-pointer group relative">
+                    <div id="setup-avatar-preview" class="w-20 h-20 bg-[#1e1f22] rounded-full flex items-center justify-center border-2 border-dashed border-gray-500 overflow-hidden group-hover:border-[#5865f2] transition">
+                        <i class="fas fa-camera text-gray-500 group-hover:text-white"></i>
+                    </div>
+                    <input type="file" id="user-avatar-file" class="hidden" accept="image/*" onchange="app.handleAvatarSelect(this, 'setup-avatar-preview')">
+                </label>
+            </div>
             <div class="mb-4 text-left">
                 <label class="block text-xs font-bold text-gray-400 mb-1 uppercase" data-i18n="yourName">Seu Nome</label>
                 <input id="user-name" type="text" placeholder="Seu Nome" class="w-full bg-[#1e1f22] p-3 rounded text-white">
@@ -101,7 +112,7 @@
 
         <div class="mt-auto p-3 bg-[#232428] flex items-center gap-3">
             <div class="relative">
-                <div class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center font-bold text-xs" id="my-avatar">?</div>
+                <div class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center font-bold text-xs overflow-hidden" id="my-avatar">?</div>
                 <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-[#232428] rounded-full"></div>
             </div>
             <div class="flex-grow overflow-hidden">
@@ -148,7 +159,6 @@
                         <i class="fas fa-circle-plus text-xl"></i>
                         <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
                     </label>
-                    <button onclick="app.toggleGifPicker()" class="text-gray-400 hover:text-white font-bold text-xs bg-[#2b2d31] px-1.5 py-0.5 rounded border border-white/10">GIF</button>
                 </div>
                 <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
@@ -229,18 +239,6 @@
                 <button id="alert-cancel-btn" onclick="app.closeAlert(false)" class="hidden flex-1 bg-[#383a40] hover:bg-[#4e5058] text-white p-2.5 rounded font-bold transition" data-i18n="cancel">Cancelar</button>
                 <button id="alert-ok-btn" onclick="app.closeAlert(true)" class="flex-1 bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition">OK</button>
             </div>
-        </div>
-    </div>
-
-    <!-- Modal GIF Picker -->
-    <div id="gif-modal" class="fixed inset-0 bg-black/70 z-[120] hidden items-center justify-center p-4">
-        <div class="bg-[#2b2d31] p-4 rounded-xl w-full max-w-lg h-[500px] flex flex-col shadow-2xl border border-white/10">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="font-bold text-white">Selecionar GIF</h3>
-                <button onclick="app.toggleGifPicker()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
-            </div>
-            <input type="text" id="gif-search" placeholder="Pesquisar GIFs no Tenor..." class="w-full bg-[#1e1f22] p-3 rounded-lg text-white mb-4 outline-none focus:ring-2 focus:ring-[#5865f2]" oninput="app.searchGifs(this.value)">
-            <div id="gif-results" class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-2 custom-scrollbar flex-grow"></div>
         </div>
     </div>
 
@@ -489,6 +487,7 @@
             localStream: null,
             config: {
                 name: localStorage.getItem('nexus_name') || '',
+                avatar: localStorage.getItem('nexus_avatar') || '',
                 lang: localStorage.getItem('nexus_lang') || 'pt',
                 id: localStorage.getItem('nexus_id') || Math.random().toString(36).substr(2, 6).toUpperCase()
             },
@@ -513,6 +512,11 @@
                 }
                 document.getElementById('user-lang').value = this.config.lang;
                 this.applyLanguage(this.config.lang);
+
+                if (this.config.avatar) {
+                    const preview = document.getElementById('setup-avatar-preview');
+                    preview.innerHTML = `<img src="${this.config.avatar}" class="w-full h-full object-cover">`;
+                }
 
                 const urlParams = new URLSearchParams(window.location.search);
                 const joinId = urlParams.get('peer');
@@ -560,6 +564,17 @@
                 this.applyLanguage(lang);
             },
 
+            handleAvatarSelect(input, previewId) {
+                const file = input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.config.avatar = e.target.result;
+                    document.getElementById(previewId).innerHTML = `<img src="${this.config.avatar}" class="w-full h-full object-cover">`;
+                };
+                reader.readAsDataURL(file);
+            },
+
             async start(isAuto = false) {
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
                 if (!isAuto) {
@@ -567,6 +582,7 @@
                     if (!nameInput) return this.showAlert(dict.namePrompt || "Por favor, digite seu nome.");
                     this.config.name = nameInput;
                     localStorage.setItem('nexus_name', this.config.name);
+                    localStorage.setItem('nexus_avatar', this.config.avatar || '');
                 }
 
                 this.config.lang = document.getElementById('user-lang').value;
@@ -576,7 +592,11 @@
                 document.getElementById('setup-screen').style.display = 'none';
                 document.getElementById('my-name-display').innerText = this.config.name;
                 document.getElementById('my-id-display').innerText = `#${this.config.id}`;
-                document.getElementById('my-avatar').innerText = this.config.name[0].toUpperCase();
+                if (this.config.avatar) {
+                    document.getElementById('my-avatar').innerHTML = `<img src="${this.config.avatar}" class="w-full h-full object-cover">`;
+                } else {
+                    document.getElementById('my-avatar').innerText = this.config.name[0].toUpperCase();
+                }
 
                 this.initPeer();
                 this.renderContactList();
@@ -647,9 +667,12 @@
                 this.conns[peerId] = c;
 
                 c.on('open', () => {
-                    c.send({ type: 'handshake', name: this.config.name, id: this.config.id, lang: this.config.lang });
+                    c.send({ type: 'handshake', name: this.config.name, avatar: this.config.avatar, id: this.config.id, lang: this.config.lang });
                     if (this.outbox[peerId]) {
-                        this.outbox[peerId].forEach(msg => c.send(msg));
+                        this.outbox[peerId].forEach(msg => {
+                            msg.wasOffline = true;
+                            c.send(msg);
+                        });
                         delete this.outbox[peerId];
                         localStorage.setItem('nexus_outbox', JSON.stringify(this.outbox));
                     }
@@ -659,15 +682,6 @@
                 c.on('data', async (data) => {
                     if (data.type === 'typing') {
                         this.showRemoteTyping(peerId, data.isTyping);
-                    }
-                    else if (data.type === 'call_upgrade_request') {
-                        this.showAlert(`${this.friends[peerId]?.name} quer mudar para Chamada de Vídeo. Aceitar?`, "Mudança de Chamada", true, (ok) => {
-                            if (ok) {
-                                c.send({ type: 'call_upgrade_accepted' });
-                                this.endCall();
-                                setTimeout(() => this.startCall('video'), 600);
-                            }
-                        });
                     }
                     else if (data.type === 'call_upgrade_accepted') {
                         this.endCall();
@@ -681,6 +695,7 @@
                     else if (data.type === 'handshake') {
                         if (this.friends[peerId]) {
                             this.friends[peerId].lang = data.lang;
+                            this.friends[peerId].avatar = data.avatar;
                             this.saveFriends();
                             this.renderContactList();
                         }
@@ -964,6 +979,7 @@
                     content: msgObj.text,
                     fileData: msgObj.fileData,
                     name: this.config.name,
+                    avatar: this.config.avatar,
                     lang: this.config.lang
                 };
 
@@ -978,7 +994,7 @@
                 }
             },
 
-            receiveMessage(friendId, senderName, text) {
+            receiveMessage(friendId, senderName, text, wasOffline = false) {
                 if (!this.friends[friendId]) {
                     this.friends[friendId] = { name: senderName, lastMsg: text, unread: 0 };
                 }
@@ -987,6 +1003,7 @@
                     sender: senderName,
                     text: text,
                     isMe: false,
+                    wasOffline: wasOffline,
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 };
 
@@ -1080,20 +1097,31 @@
             renderMessages() {
                 const container = document.getElementById('chat-messages');
                 container.innerHTML = '';
-
                 if (!this.activeFriendId || !this.chats[this.activeFriendId]) return;
 
-                this.chats[this.activeFriendId].forEach(msg => {
+                let lastSender = null;
+                const friend = this.friends[this.activeFriendId];
+
+                this.chats[this.activeFriendId].forEach((msg, idx) => {
+                    const isSameSender = msg.sender === lastSender;
+                    lastSender = msg.sender;
                     const div = document.createElement('div');
-                    div.className = "flex gap-4 items-start";
                     
                     let contentHtml = '';
                     if (msg.isCallLog) {
-                        contentHtml = `<div class="flex items-center gap-2 text-xs bg-[#2b2d31] w-fit px-3 py-1 rounded-full border border-white/5 opacity-80">
+                        contentHtml = `<div class="flex items-center gap-2 text-xs bg-[#2b2d31] w-fit px-3 py-1 rounded-full border border-white/5 opacity-80 my-2 mx-auto">
                             <i class="fas ${msg.callType === 'video' ? 'fa-video' : 'fa-phone'}"></i>
                             <span>${msg.text}</span>
                         </div>`;
-                    } else if (msg.isFile) {
+                        div.innerHTML = contentHtml;
+                        container.appendChild(div);
+                        return;
+                    } 
+
+                    const avatarSrc = msg.isMe ? this.config.avatar : friend.avatar;
+                    const avatarHtml = avatarSrc ? `<img src="${avatarSrc}" class="w-full h-full object-cover">` : msg.sender[0];
+
+                    if (msg.isFile) {
                         const isImg = msg.fileData.fileType.startsWith('image/');
                         contentHtml = `
                             ${msg.text ? `<div class="text-sm mb-2">${this.linkify(msg.text)}</div>` : ''}
@@ -1104,24 +1132,33 @@
                             </a>`}
                         `;
                     } else {
-                        contentHtml = `<div class="text-[#dbdee1] text-sm break-words">${this.linkify(msg.text)}</div>`;
+                        contentHtml = `<div class="text-[#dbdee1] text-base leading-snug break-words">${this.linkify(msg.text)}</div>`;
                     }
 
-                    const displayName = (msg.isFile && !msg.isMe) ? msg.fileData.name : msg.sender;
-                    div.innerHTML = `
-                        <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-base uppercase">
-                            ${msg.sender[0]}
-                        </div>
-                        <div class="flex-grow group relative">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-white text-sm hover:underline cursor-pointer">${displayName}</span>
-                                <span class="text-[11px] text-gray-500 font-medium">${msg.time}</span>
+                    if (!isSameSender) {
+                        div.className = "flex gap-4 items-start pt-4 mt-2 border-t border-white/5";
+                        div.innerHTML = `
+                            <div class="w-10 h-10 rounded-full bg-[#5865f2] flex-shrink-0 flex items-center justify-center font-bold text-white text-base uppercase overflow-hidden">
+                                ${avatarHtml}
                             </div>
-                            <div class="text-[#dbdee1] text-base leading-snug break-words">
+                            <div class="flex-grow group relative">
+                                ${msg.wasOffline ? `<div class="offline-tag">Mensagem enviada enquanto você estava offline</div>` : ''}
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    <span class="font-bold text-white text-sm hover:underline cursor-pointer">${msg.sender}</span>
+                                    <span class="text-[11px] text-gray-500 font-medium">${msg.time}</span>
+                                </div>
                                 ${contentHtml}
                             </div>
-                        </div>
-                    `;
+                        `;
+                    } else {
+                        div.className = "flex gap-4 items-start pl-14 group relative -mt-1";
+                        div.innerHTML = `
+                            <div class="flex-grow">
+                                ${contentHtml}
+                            </div>
+                            <span class="absolute left-2 text-[9px] text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity font-bold pt-1">${msg.time.split(':')[1]}m</span>
+                        `;
+                    }
                     container.appendChild(div);
                 });
 
@@ -1173,10 +1210,11 @@
                 const item = document.createElement('div');
                 item.className = `flex items-center justify-between p-2.5 rounded transition ${isActive ? 'bg-[#35373c] text-white' : 'hover:bg-[#35373c]/50 text-gray-300'}`;
                 
+                const avatarHtml = friend.avatar ? `<img src="${friend.avatar}" class="w-full h-full object-cover">` : friend.name[0].toUpperCase();
                 item.innerHTML = `
                     <div class="flex items-center gap-3 overflow-hidden flex-grow cursor-pointer" onclick="app.openChat('${id}')">
-                        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                            ${friend.name[0].toUpperCase()}
+                        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0 overflow-hidden">
+                            ${avatarHtml}
                         </div>
                         <div class="overflow-hidden">
                             <div class="text-sm font-bold truncate">${friend.name}</div>
@@ -1258,9 +1296,11 @@
                 document.getElementById('btn-cam-switch').style.display = type === 'video' ? 'flex' : 'none';
 
                 const friend = this.friends[this.activeFriendId];
+                const avatarHtml = friend?.avatar ? `<img src="${friend.avatar}">` : (friend?.name[0].toUpperCase() || '?');
+
                 content.innerHTML = `
                     <div class="remote-stream-container" id="remote-container">
-                        ${type === 'audio' ? `<div class="voice-avatar">${friend?.name[0].toUpperCase() || '?'}</div>` : '<video id="remote-video" autoplay playsinline></video>'}
+                        ${type === 'audio' ? `<div class="voice-avatar">${avatarHtml}</div>` : '<video id="remote-video" autoplay playsinline></video>'}
                         <video id="local-video-mini" class="local-stream-mini" autoplay playsinline muted></video>
                     </div>
                     <div class="text-white text-center mt-4">
@@ -1329,13 +1369,15 @@
             async switchCamera() {
                 if (this.localStream) {
                     this.cameraMode = this.cameraMode === 'user' ? 'environment' : 'user';
-                    this.localStream.getTracks().forEach(t => t.stop());
+                    this.localStream.getVideoTracks().forEach(t => t.stop());
                     try {
                         const newStream = await navigator.mediaDevices.getUserMedia({ 
                             video: { facingMode: this.cameraMode }, 
-                            audio: true 
+                            audio: false 
                         });
-                        this.localStream = newStream;
+                        const newTrack = newStream.getVideoTracks()[0];
+                        this.localStream.removeTrack(this.localStream.getVideoTracks()[0]);
+                        this.localStream.addTrack(newTrack);
                         document.getElementById('local-video-mini').srcObject = newStream;
                         if (this.currentCall) {
                             const sender = this.currentCall.peerConnection.getSenders().find(s => s.track.kind === 'video');
@@ -1346,12 +1388,7 @@
             },
 
             async toggleCamera() {
-                if (!this.localStream || !this.localStream.getVideoTracks()[0]) {
-                    const c = this.conns[this.activeFriendId];
-                    if (c) c.send({ type: 'call_upgrade_request' });
-                    this.showToast("Solicitando ativação de vídeo...");
-                    return;
-                }
+                if (!this.localStream || !this.localStream.getVideoTracks()[0]) return;
                 const track = this.localStream.getVideoTracks()[0];
                 track.enabled = !track.enabled;
                 const btn = document.getElementById('btn-vid-toggle');
@@ -1453,36 +1490,7 @@
                 }
             },
 
-            toggleGifPicker() {
-                const modal = document.getElementById('gif-modal');
-                const isHidden = modal.style.display === 'none' || !modal.style.display;
-                modal.style.display = isHidden ? 'flex' : 'none';
-                if (isHidden) this.searchGifs('');
-            },
 
-            async searchGifs(q) {
-                try {
-                    const res = await fetch(`https://tenor.googleapis.com/v2/search?q=${q || 'trending'}&key=LIVDSRZRA1Z0&client_key=nexus_chat&limit=16`);
-                    const data = await res.json();
-                    const container = document.getElementById('gif-results');
-                    if (!container) return;
-                    container.innerHTML = '';
-                    data.results.forEach(g => {
-                        const img = document.createElement('img');
-                        img.src = g.media_formats.tinygif.url;
-                        img.className = "w-full aspect-video object-cover rounded cursor-pointer hover:opacity-80 transition bg-[#1e1f22]";
-                        img.onclick = () => {
-                            this.finalizeSend(this.activeFriendId, {
-                                id: Date.now(), sender: this.config.name, text: '', isMe: true, isFile: true,
-                                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                                fileData: { name: 'GIF', fileType: 'image/gif', content: g.media_formats.gif.url }
-                            });
-                            this.toggleGifPicker();
-                        };
-                        container.appendChild(img);
-                    });
-                } catch(e) { console.error("Erro GIF:", e); }
-            },
 
             copyInvite() {
                 navigator.clipboard.writeText(this.config.id);
