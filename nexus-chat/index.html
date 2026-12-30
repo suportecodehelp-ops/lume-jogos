@@ -243,7 +243,7 @@
             <p id="alert-message" class="text-gray-300 font-medium mb-6"></p>
             <div class="flex gap-3">
                 <button id="alert-cancel-btn" onclick="app.closeAlert(false)" class="hidden flex-1 bg-[#383a40] hover:bg-[#4e5058] text-white p-2.5 rounded font-bold transition" data-i18n="cancel">Cancelar</button>
-                <button id="alert-ok-btn" onclick="app.closeAlert(true)" class="flex-1 bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition">OK</button>
+                <button id="alert-ok-btn" onclick="app.closeAlert(true)" class="flex-1 bg-[#5865f2] hover:bg-[#4752c4] text-white p-2.5 rounded font-bold transition" data-i18n="ok">OK</button>
             </div>
         </div>
     </div>
@@ -315,6 +315,7 @@
                 ownIdError: "Você não pode adicionar seu próprio ID.",
                 mediaError: "Não foi possível acessar a mídia: ",
                 thinking: "O que estou pensando agora",
+                ok: "OK",
                 confirmRemove: "Deseja remover este amigo? O histórico será apagado.",
                 removeTitle: "Remover Amigo",
                 toastRemoved: "Amigo removido."
@@ -353,7 +354,8 @@
                 voiceCall: "Voice Call",
                 namePrompt: "Please enter your name.",
                 ownIdError: "You cannot add your own ID.",
-                mediaError: "Could not access media: "
+                mediaError: "Could not access media: ",
+                ok: "OK"
             },
             es: {
                 welcome: "¡Bienvenido a Nexus!",
@@ -636,8 +638,10 @@
                 this.renderPendingRequests();
                 this.requestNotif();
 
-                // Conecta com amigos para receber mensagens pendentes
-                Object.keys(this.friends).forEach(fid => this.connectTo(fid));
+                // Conecta com amigos para receber mensagens pendentes e reconecta periodicamente
+                const sync = () => Object.keys(this.friends).forEach(fid => this.connectTo(fid));
+                sync();
+                setInterval(sync, 30000);
             },
 
             alertCallback: null,
@@ -869,10 +873,8 @@
             },
 
             openChat(friendId) {
-                if (window.innerWidth <= 768) {
-                    document.getElementById('sidebar').classList.remove('active');
-                    document.getElementById('mobile-overlay').classList.remove('active');
-                }
+                document.getElementById('sidebar').classList.remove('active');
+                document.getElementById('mobile-overlay').classList.remove('active');
                 if (this.activeFriendId !== friendId) {
                     history.pushState({ chat: friendId }, '');
                 }
@@ -1330,7 +1332,7 @@
                 const content = document.getElementById('call-ui-content');
                 grid.style.display = 'flex';
                 
-                document.getElementById('btn-vid-toggle').style.display = 'flex';
+                document.getElementById('btn-vid-toggle').style.display = type === 'video' ? 'flex' : 'none';
                 document.getElementById('btn-cam-switch').style.display = type === 'video' ? 'flex' : 'none';
 
                 const friend = this.friends[this.activeFriendId];
