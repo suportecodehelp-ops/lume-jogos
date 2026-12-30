@@ -1401,13 +1401,11 @@ sendFriendRequest() {
                     const avatarHtml = avatarSrc ? `<img src="${avatarSrc}" class="w-full h-full object-cover">` : esc(String(msg.sender)[0]);
                     const dict = i18nDict[this.config.lang] || i18nDict.pt;
 
-                    const originalHtml = msg.orig && msg.orig !== msg.text ? `<div class="text-[11px] text-gray-500 mt-1 italic border-l-2 border-white/10 pl-2 mb-1">${this.linkify(msg.orig)}</div>` : '';
                     if (msg.isFile) {
                         const isImg = String(msg.fileData.fileType).startsWith('image/');
                         const url = arquivoSeguro(msg.fileData.content);
                         contentHtml = `
                             ${msg.text ? `<div class="text-sm mb-2">${this.linkify(msg.text)}</div>` : ''}
-                            ${originalHtml}
                             ${isImg ? `<img src="${url}" class="max-w-full sm:max-w-xs rounded-lg shadow-md cursor-pointer border border-[#1e1f22]" onclick="app.openImageZoom(this.src)">` : 
                             `<a href="${url}" download="${esc(msg.fileData.name)}" class="inline-flex items-center gap-3 bg-[#2b2d31] p-3 rounded border border-[#1e1f22] hover:bg-[#35373c] text-white">
                                 <i class="fas fa-file-arrow-down text-2xl text-[#5865f2]"></i>
@@ -1415,7 +1413,7 @@ sendFriendRequest() {
                             </a>`}
                         `;
                     } else {
-                        contentHtml = `<div class="text-[#dbdee1] text-base leading-snug break-words">${this.linkify(msg.text)}</div>` + originalHtml;
+                        contentHtml = `<div class="text-[#dbdee1] text-base leading-snug break-words">${this.linkify(msg.text)}</div>`;
                     }
 
                     if (!isSameSender) {
@@ -2301,8 +2299,8 @@ Cor: {}|Color: {}|Color: {}|Couleur : {}|Farbe: {}|Colore: {}|色: {}`.split('\n
         function ajustar(no) {
             if (no.nodeType === 3) {
                 if (no.nodeValue !== no.saida) no.pt = no.nodeValue;
-                // Agora mensagens também podem ser traduzidas se o termo existir no dicionário
-                if (no.parentElement?.closest('#chat-messages') && !/^(Chamada |Novas mensagens|editado$)/.test(no.pt.trim()) && !app.friends[app.activeFriendId]) return;
+                // Mensagens das pessoas não podem ser trocadas pelo dicionário
+                if (no.parentElement?.closest('#chat-messages') && !/^(Chamada |Novas mensagens|editado$)/.test(no.pt.trim())) return;
                 no.saida = traduzirUI(no.pt);
                 if (no.nodeValue !== no.saida) no.nodeValue = no.saida;
             } else if (no.nodeType === 1 && !['SCRIPT','STYLE'].includes(no.tagName)) {
@@ -2423,38 +2421,23 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
 
         const v5 = {}; ['handleData','addMessageToStore','loadChats','enter','renderMessages','renderAvatarGrids','rejectCall'].forEach(k => v5[k] = app[k]);
         Object.assign(app, {
-            norms: { "you're": "you are", "i'm": "i am", "he's": "he is", "she's": "she is", "it's": "it is", "we're": "we are", "they're": "they are", "can't": "cannot", "don't": "do not", "doesn't": "does not", "didn't": "did not", "won't": "will not", "wasn't": "was not", "weren't": "were not", "shouldn't": "should not", "wouldn't": "would not", "couldn't": "could not", "gonna": "going to", "wanna": "want to", "gotta": "got to", "u": "you", "r": "are", "vc": "você", "tbm": "também", "pq": "porque", "nd": "nada", "blz": "beleza", "obg": "obrigado" },
-            dic: {
-                en_pt: { "i": "eu", "you": "você", "he": "ele", "she": "ela", "it": "isto", "we": "nós", "they": "eles", "hello": "olá", "hi": "oi", "how": "como", "are": "estão", "fine": "bem", "good": "bom", "bad": "ruim", "yes": "sim", "no": "não", "thanks": "obrigado", "please": "por favor", "sorry": "desculpe", "love": "amor", "friend": "amigo", "time": "tempo", "work": "trabalho", "water": "água", "food": "comida", "where": "onde", "when": "quando", "who": "quem", "why": "por que", "what": "o que", "know": "saber", "think": "pensar", "see": "ver", "come": "vir", "go": "ir", "want": "querer", "give": "dar", "take": "pegar", "find": "achar", "tell": "dizer", "ask": "perguntar", "work": "trabalhar", "seem": "parecer", "feel": "sentir", "try": "tentar", "leave": "sair", "call": "chamar", "man": "homem", "woman": "mulher", "boy": "menino", "girl": "menina", "child": "criança", "family": "família", "home": "casa", "hand": "mão", "eye": "olho", "face": "rosto", "head": "cabeça", "body": "corpo", "heart": "coração", "day": "dia", "week": "semana", "month": "mês", "year": "ano", "night": "noite", "morning": "manhã", "afternoon": "tarde", "world": "mundo", "school": "escola", "state": "estado", "country": "país", "help": "ajuda", "name": "nome", "number": "número", "point": "ponto", "end": "fim", "part": "parte", "small": "pequeno", "big": "grande", "new": "novo", "old": "velho", "happy": "feliz", "sad": "triste", "beautiful": "bonito", "ugly": "feio", "fast": "rápido", "slow": "lento", "hot": "quente", "cold": "frio", "hungry": "fome", "thirsty": "sede", "sleepy": "sono", "tired": "cansado", "right": "certo", "wrong": "errado", "true": "verdadeiro", "false": "falso", "maybe": "talvez", "always": "sempre", "never": "nunca", "sometimes": "às vezes", "easy": "fácil", "hard": "difícil", "very": "muito", "little": "pouco", "more": "mais", "less": "menos", "all": "tudo", "nothing": "nada", "every": "todo", "some": "algum", "any": "qualquer", "each": "cada", "other": "outro", "same": "mesmo", "both": "ambos", "many": "muitos", "few": "poucos", "again": "novamente", "already": "já", "still": "ainda", "just": "apenas", "only": "só", "even": "mesmo", "almost": "quase", "enough": "suficiente", "too": "também", "also": "também", "well": "bem", "better": "melhor", "best": "o melhor", "worse": "pior", "worst": "o pior", "everything": "tudo", "someone": "alguém", "something": "algo", "somewhere": "algum lugar", "anyone": "qualquer um", "anything": "qualquer coisa", "anywhere": "qualquer lugar", "everyone": "todos", "everywhere": "toda parte", "nobody": "ninguém", "nowhere": "lugar nenhum" },
-                pt_en: { "eu": "i", "você": "you", "ele": "he", "ela": "she", "nós": "we", "eles": "they", "oi": "hi", "olá": "hello", "como": "how", "estão": "are", "bem": "fine", "bom": "good", "ruim": "bad", "sim": "yes", "não": "no", "obrigado": "thanks", "por favor": "please", "desculpe": "sorry", "amor": "love", "amigo": "friend", "tempo": "time", "trabalho": "work", "água": "water", "comida": "food", "onde": "where", "quando": "when", "quem": "who", "por que": "why", "o que": "what", "saber": "know", "pensar": "think", "ver": "see", "vir": "come", "ir": "go", "querer": "want", "dar": "give", "pegar": "take", "achar": "find", "dizer": "tell", "perguntar": "ask", "trabalhar": "work", "sentir": "feel", "tentar": "try", "sair": "leave", "chamar": "call", "homem": "man", "mulher": "woman", "menino": "boy", "menina": "girl", "criança": "child", "família": "family", "casa": "home", "mão": "hand", "olho": "eye", "rosto": "face", "cabeça": "head", "corpo": "body", "coração": "heart", "dia": "day", "semana": "week", "mês": "month", "ano": "year", "noite": "night", "manhã": "morning", "tarde": "afternoon", "mundo": "world", "escola": "school", "estado": "state", "país": "country", "ajuda": "help", "nome": "name", "número": "number", "ponto": "point", "fim": "end", "parte": "part", "pequeno": "small", "grande": "big", "novo": "new", "velho": "old", "feliz": "happy", "triste": "sad", "bonito": "beautiful", "feio": "ugly", "rápido": "fast", "lento": "slow", "quente": "hot", "frio": "cold", "fome": "hungry", "sede": "thirsty", "sono": "sleepy", "cansado": "tired", "certo": "right", "errado": "wrong", "verdadeiro": "true", "falso": "false", "talvez": "maybe", "sempre": "always", "nunca": "never", "fácil": "easy", "difícil": "hard", "muito": "very", "pouco": "little", "mais": "more", "menos": "less", "tudo": "everything", "nada": "nothing", "alguém": "someone", "algo": "something" }
-            },
-            localTranslate(text, target) {
-                let t = text.toLowerCase().trim().replace(/[?.!,]/g, '');
-                for (const [k, v] of Object.entries(this.norms)) { t = t.replace(new RegExp(`\\b${k}\\b`, 'gi'), v); }
-                const d = target === 'pt' ? this.dic.en_pt : this.dic.pt_en;
-                if (d[t]) return d[t];
-                const words = t.split(/\s+/);
-                if (words.length <= 4) {
-                    const mapped = words.map(w => d[w] || w);
-                    if (mapped.some((w, i) => w !== words[i])) return mapped.join(' ');
-                }
-                return null;
-            },
-            async translateText(text, target) {
+            async translateText(text, target, origem) {
                 if (!text || /^https?:\S+$/.test(text)) return text;
-                const local = this.localTranslate(text, target);
-                if (local) return local;
-                const ia = window.ia || window.parent?.ia;
-                if (typeof ia === 'function') {
+                const pedir = async sl => {
+                    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${target}&dt=t&q=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(6000) });
+                    if (!r.ok) throw new Error(r.status);
+                    const j = await r.json();
+                    return { detectado: j[2], texto: j[2] === target ? text : j[0].map(p => p[0]).join('') };
+                };
+                for (let tentativa = 0; tentativa < 3; tentativa++) {
                     try {
-                        const res = await ia(`Traduza o seguinte texto para o idioma "${target}", retorne APENAS o texto traduzido sem aspas: "${text}"`);
-                        if (res && res.trim()) return res.trim().replace(/^["']|["']$/g, '');
-                    } catch (e) { console.warn('Falha na tradução via IA:', e); }
+                        let res = await pedir('auto');
+                        // Detecção falhou e nada mudou: usa o idioma de quem enviou
+                        if (res.detectado !== target && res.texto === text && origem && origem !== target) res = await pedir(origem);
+                        return res.texto;
+                    } catch (e) { await new Promise(ok => setTimeout(ok, 800 * (tentativa + 1))); }
                 }
-                try {
-                    const r = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`)).json();
-                    return r[0].map(p => p[0]).join('');
-                } catch (e) { return text; }
+                return text;
             },
             async handleData(from, data) {
                 const amigo = this.friends[from];
@@ -2567,18 +2550,13 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
         async function traduzirNovos(l) {
             if (l === 'pt' || prontos.has(l)) return;
             prontos.add(l);
-            const col = IDIOMAS.indexOf(l) + 1, ia = window.ia || window.parent?.ia;
+            const col = IDIOMAS.indexOf(l) + 1;
             await Promise.all(NOVOS.map(async pt => {
                 try {
-                    let traduzido;
-                    if (typeof ia === 'function') {
-                        traduzido = await ia(`Traduza o termo a seguir do Português para o idioma "${l}", retorne APENAS a tradução sem aspas: "${pt.replace('{}', '99')}"`);
-                        traduzido = traduzido?.trim().replace(/^["']|["']$/g, '');
-                    }
-                    if (!traduzido) return;
+                    const j = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${l}&dt=t&q=${encodeURIComponent(pt.replace('{}', '99'))}`)).json();
                     let item = TEXTOS.find(x => x.t[0] === pt);
                     if (!item) TEXTOS.push(item = { re: new RegExp('^' + pt.replace(/[().?]/g, '\\$&').replace('{}', '(.*)') + '$'), t: [pt] });
-                    item.t[col] = traduzido.replace('99', '{}');
+                    item.t[col] = j[0].map(p => p[0]).join('').replace('99', '{}');
                 } catch (e) { console.error(e); }
             }));
             ajustar(document.body);
