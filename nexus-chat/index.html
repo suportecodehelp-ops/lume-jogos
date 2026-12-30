@@ -155,6 +155,17 @@
         #video-grid.mini .barra { position: absolute; bottom: 8px; gap: 10px; }
         #video-grid.mini .barra button { width: 40px; height: 40px; font-size: 15px; }
         #video-grid.mini #btn-mini { top: 6px; right: 6px; width: 30px; height: 30px; }
+        /* Configurações no computador: editor de avatar na coluna da direita */
+        @media (min-width: 768px) { .cfg.painel > .av { grid-column: 2; grid-row: 1 / 8; } }
+        /* Botões da mensagem ao passar o mouse */
+        .mini-acoes { display: none; position: absolute; top: -12px; right: 8px; z-index: 20; background: #1e1f22; border: 1px solid #ffffff26; border-radius: 8px; overflow: hidden; }
+        .mini-acoes button { width: 34px; height: 30px; color: #b5bac1; }
+        .mini-acoes button:hover { background: #ffffff1a; color: #fff; }
+        @media (hover: hover) and (pointer: fine) {
+            #chat-messages > div:hover { background: #ffffff08; }
+            #chat-messages > div:hover > .mini-acoes { display: flex; }
+            #chat-messages .tres > i { display: none; }
+        }
     </style>
 </head>
 <body class="flex">
@@ -747,21 +758,6 @@
                     if (!document.hidden && this.peer && this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect();
                 });
 
-                window.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape' && this.activeFriendId) this.closeCurrentChat();
-                });
-
-                window.addEventListener('popstate', (e) => {
-                    if (this.activeFriendId) {
-                        this.activeFriendId = null;
-                        document.getElementById('chat-input-area').classList.add('hidden');
-                        document.getElementById('chat-title').innerText = 'WellD';
-                        document.getElementById('btn-call-audio').classList.add('hidden');
-                        document.getElementById('btn-call-video').classList.add('hidden');
-                        this.updateTitle();
-                        this.renderMessages();
-                    }
-                });
             },
 
             applyLanguage(lang) {
@@ -1124,7 +1120,6 @@ sendFriendRequest() {
                 if (this.activeFriendId !== friendId) {
                     // Arquivo escolhido para uma conversa não pode ir para outra
                     this.cancelFile();
-                    history[this.activeFriendId ? 'replaceState' : 'pushState']({ chat: friendId }, '');
                 }
                 this.activeFriendId = friendId;
                 
@@ -1150,7 +1145,6 @@ sendFriendRequest() {
             },
 
             closeCurrentChat() {
-                if (this.activeFriendId) history.back();
                 this.activeFriendId = null;
                 document.getElementById('chat-title').innerText = 'WellD';
                 document.getElementById('chat-input-area').classList.add('hidden');
@@ -2433,7 +2427,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                     const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${target}&dt=t&q=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(6000) });
                     if (!r.ok) throw new Error(r.status);
                     const j = await r.json();
-                    return { detectado: j[2], texto: j[0].map(p => p[0]).join('') };
+                    return { detectado: j[2], texto: j[2] === target ? text : j[0].map(p => p[0]).join('') };
                 };
                 for (let tentativa = 0; tentativa < 3; tentativa++) {
                     try {
@@ -2602,24 +2596,13 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                 await firebase.auth().signOut();
             },
 
-            async translateText(text, target, origem) {
-                if (!text || /^https?:\S+$/.test(text)) return text;
-                try {
-                    const r = await fetch(WORKER_URL, { method: 'POST', headers: { Authorization: await this.user.getIdToken() }, body: JSON.stringify({ translate: text, to: target }), signal: AbortSignal.timeout(9000) });
-                    if (r.ok) return (await r.json()).text || text;
-                } catch (e) { console.error(e); }
-                try {
-                    const j = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(5000) })).json();
-                    return j[0].map(p => p[0]).join('');
-                } catch (e) { return text; }
-            },
             async handleData(from, data) {
                 if (lista('nexus_blocked').includes(from)) { if (data.type === 'text' || data.type === 'file') this.sendTo(from, { type: 'not_friend' }); return; }
                 if (data.type === 'removed') { if (this.friends[from]) { this.friends[from].removed = true; this.saveFriends(); } return; }
                 if (data.type === 'part') return privado().doc(`p_${data.fid}_${data.i}`).set({ s: data.s });
                 if (data.type !== 'text' || !this.friends[from]) return v6.handleData.call(this, from, data);
                 const orig = String(data.content || ''), tl = this.config.lang;
-                const content = await this.translateText(orig, tl);
+                const content = await this.translateText(orig, tl, data.lang);
                 this.original = { orig, tl, mid: data.mid, reply: data.reply };
                 const fim = v6.handleData.call(this, from, { ...data, content, lang: tl });
                 this.original = null;
@@ -2868,7 +2851,10 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                 const t = janela(itens.map(([i, r]) => `<button data-a="${i}" class="w-full text-left p-3 rounded hover:bg-white/10 ${i === 'trash' ? 'text-red-400' : ''}"><i class="fas fa-${i} w-6"></i> <span>${r}</span></button>`).join(''));
                 t.onclick = e => {
                     const a = e.target.closest('button')?.dataset.a; if (!a) return;
-                    t.remove();
+                    t.remove(); this.acao(id, m, a);
+                };
+            },
+            acao(id, m, a) {
                     if (a === 'copy') navigator.clipboard.writeText(m.text || '');
                     if (a === 'reply') { this.resposta = { n: m.sender, t: (m.text || m.fileData?.name || '').slice(0, 80) }; el('respondendo').textContent = `↩ ${this.resposta.n}: ${this.resposta.t} ✕`; el('msg-input').focus(); }
                     if (a === 'thumbtack') { m.pin = !m.pin; gravarMsg(id, m); if (m.mid) this.push(id, { type: 'pin', mid: m.mid, on: m.pin }); this.renderMessages(); }
@@ -2878,7 +2864,6 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                         campo.value = m.text;
                         j.querySelector('button').onclick = () => { const v = campo.value.trim(); if (!v) return; m.text = v; m.edit = true; gravarMsg(id, m); if (m.mid) this.push(id, { type: 'edit', mid: m.mid, content: v }); j.remove(); this.renderMessages(); };
                     }
-                };
             },
             renderMessages() {
                 v7.renderMessages.call(this);
@@ -2888,9 +2873,13 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                     const l = linhas[i]; if (!l || m.isCallLog) return;
                     l.style.position = 'relative';
                     l.oncontextmenu = e => { e.preventDefault(); this.acoes(id, m); };
-                    l.insertAdjacentHTML('afterbegin', (m.reply ? `<div class="w-full text-xs text-gray-400 pl-12 truncate">↩ ${esc(m.reply.n)}: ${esc(m.reply.t)}</div>` : '') + `<button class="absolute right-1 top-0 px-2 text-gray-400">${m.pin ? '📌 ' : ''}${m.edit ? '<small>editado</small> ' : ''}<i class="fas fa-ellipsis"></i></button>`);
+                    l.insertAdjacentHTML('afterbegin', (m.reply ? `<div class="w-full text-xs text-gray-400 pl-12 truncate">↩ ${esc(m.reply.n)}: ${esc(m.reply.t)}</div>` : '') + `<button class="tres absolute right-1 top-0 px-2 text-gray-400">${m.pin ? '📌 ' : ''}${m.edit ? '<small>editado</small> ' : ''}<i class="fas fa-ellipsis"></i></button>`);
                     l.style.flexWrap = 'wrap';
-                    l.querySelector('button').onclick = () => this.acoes(id, m);
+                    l.querySelector('.tres').onclick = () => this.acoes(id, m);
+                    const mini = document.createElement('div'); mini.className = 'mini-acoes';
+                    mini.innerHTML = [['copy','Copiar'], ['reply','Responder'], ['thumbtack', m.pin ? 'Desafixar' : 'Fixar'], ...(m.isMe && !m.isFile ? [['pen','Editar']] : []), ['trash','Apagar']].map(([i, r]) => `<button title="${r}" data-a="${i}"><i class="fas fa-${i}"></i></button>`).join('');
+                    mini.onclick = e => { e.stopPropagation(); const a = e.target.closest('button')?.dataset.a; if (a) this.acao(id, m, a); };
+                    l.appendChild(mini);
                 });
             },
             fixadas() {
@@ -3156,6 +3145,125 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
             b.className = 'bola ' + (i ? 'bg-green-600' : 'bg-red-600');
             b.title = i ? 'Aceitar' : 'Recusar';
             b.innerHTML = `<i class="fas fa-${i ? 'phone' : 'phone-slash'}"></i>`;
+        });
+
+        // ===== Voltar (celular) e ESC (computador) =====
+        const telasAbertas = () => [...document.body.children]
+            .filter(e => e.matches('[id$="-modal"], div.fixed:not([id])') && !/incoming|friend-req/.test(e.id) && getComputedStyle(e).display !== 'none')
+            .map((e, i) => [e, Number(getComputedStyle(e).zIndex) || 0, i])
+            .sort((a, b) => b[1] - a[1] || b[2] - a[2]).map(x => x[0]);
+        const chamadaCheia = () => el('video-grid').style.display === 'flex' && !el('video-grid').classList.contains('mini');
+        function voltar() {
+            const t = telasAbertas()[0];
+            if (t) {
+                if (t.id === 'settings-modal') app.closeSettingsModal();
+                else if (t.id === 'alert-modal') app.closeAlert(false);
+                else if (t.id === 'image-zoom-modal') app.closeImageZoom();
+                else if (t.id === 'add-friend-modal') app.closeAddFriendModal();
+                else if (t.id) t.style.display = 'none';
+                else t.remove();
+            } else if (chamadaCheia()) el('btn-mini').click();
+            else if (app.activeFriendId) app.closeCurrentChat();
+            else return false;
+            return true;
+        }
+        let preso = false;
+        const prender = () => { if (!preso && (app.activeFriendId || chamadaCheia() || telasAbertas().length)) { history.pushState({ welld: 1 }, ''); preso = true; } };
+        window.addEventListener('popstate', () => { preso = false; if (!voltar()) history.back(); else prender(); });
+        window.addEventListener('keydown', e => { if (e.key === 'Escape' && voltar()) e.preventDefault(); });
+        new MutationObserver(prender).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+
+        // ===== Prêmios de nível no correio =====
+        const ITENS = { winterHat04: 'touca de inverno', eyepatch: 'tapa-olho', vomit: 'boca enjoada', frida: 'cabelo Frida', hearts: 'olhos de coração', kurt: 'óculos Kurt', turban: 'turbante', moustacheMagnum: 'bigode Magnum', hijab: 'hijab', xDizzy: 'olhos em X' };
+        NOVOS.push('Você liberou a moldura {}', 'Você liberou o título {}', 'Você liberou o item {}', 'Escolha seu título');
+        function entregarPremios() {
+            const de = Number(memoria.nexus_premios || 1), ate = app.nivel();
+            if (ate <= de) return;
+            const novo = n => n > de && n <= ate;
+            Object.entries(MOLDURAS).forEach(([nome, [n]]) => { if (novo(n)) app.addMail(`Você liberou a moldura ${nome}`); });
+            TITULOS.forEach(([n, nome]) => { if (novo(n)) app.addMail(`Você liberou o título ${nome}`); });
+            Object.entries(TRAVAS).forEach(([k, n]) => { if (novo(n)) app.addMail(`Você liberou o item ${ITENS[k] || k}`); });
+            localStorage.setItem('nexus_premios', ate);
+        }
+
+        // ===== Moldura em todos os lugares =====
+        const molduraDe = id => id === app.user?.uid ? (memoria.nexus_moldura || '') : (app.users[id]?.moldura || '');
+        function enquadrar(img, id) {
+            if (!img) return;
+            // Quando a foto está dentro de um círculo que corta, a moldura vai no círculo
+            const alvo = img.closest('.voice-avatar') || (img.classList.contains('w-full') && img.parentElement.id !== 'chat-messages' ? img.parentElement : img);
+            const sombra = MOLDURAS[molduraDe(id)]?.[1] || '';
+            if (alvo.style.boxShadow !== sombra) alvo.style.boxShadow = sombra;
+            if (sombra) alvo.style.borderRadius = '50%';
+        }
+        function minhasMolduras() {
+            if (!app.user) return;
+            enquadrar(document.querySelector('#my-avatar img'), app.user.uid);
+            document.querySelectorAll('.ed .previa img').forEach(i => enquadrar(i, app.user.uid));
+        }
+        const molduraChamada = () => {
+            const peer = (app.currentCall || app.incomingCall)?.peer; if (!peer) return;
+            document.querySelectorAll('#call-ui-content .voice-avatar img, #incoming-avatar img').forEach(i => enquadrar(i, peer.replace('NEXUS-', '')));
+        };
+        [el('call-ui-content'), el('incoming-avatar')].forEach(n => new MutationObserver(molduraChamada).observe(n, { childList: true, subtree: true }));
+
+        const v10 = {}; ['renderMessages', 'renderContactList', 'renderAvatarGrids', 'marcar', 'perfil', 'enter', 'ganhar', 'closeSettingsModal', 'openChat', 'updateTitle'].forEach(k => v10[k] = app[k]);
+        Object.assign(app, {
+            renderMessages() {
+                v10.renderMessages.call(this);
+                const linhas = [...el('chat-messages').children].filter(c => c.textContent !== traduzirUI('Novas mensagens'));
+                (this.chats[this.activeFriendId] || []).forEach((m, i) => {
+                    const foto = !m.isCallLog && linhas[i]?.querySelector('.w-10.h-10 img');
+                    if (foto) enquadrar(foto, m.isMe ? this.user.uid : this.activeFriendId);
+                });
+            },
+            renderContactList() { v10.renderContactList.call(this); minhasMolduras(); this.updateTitle(); },
+            renderAvatarGrids() { v10.renderAvatarGrids.call(this); minhasMolduras(); },
+            marcar(linha, id, alvo, nome) { v10.marcar.call(this, linha, id, alvo, nome); enquadrar(alvo, id); },
+            closeSettingsModal() { v10.closeSettingsModal.call(this); minhasMolduras(); },
+            perfil(id) {
+                v10.perfil.call(this, id);
+                if (!this.users[id]) return;
+                const tela = document.body.lastElementChild, foto = tela.querySelector('img:not(.bandeira):not(.capa img)');
+                if (id !== this.user.uid) return enquadrar(foto, id);
+                enquadrar(foto, id);
+                tela.addEventListener('click', () => setTimeout(() => { enquadrar(foto, id); minhasMolduras(); this.renderMessages(); }));
+                // Título: janela do próprio app no lugar da lista padrão do navegador
+                const lista = tela.querySelector('select'); if (!lista) return;
+                const botao = document.createElement('button');
+                botao.className = 'bg-[#1e1f22] rounded-lg px-3 py-1 font-bold';
+                const mostrar = () => botao.innerHTML = `<span>${esc(lista.value)}</span> <i class="fas fa-chevron-down text-xs"></i>`;
+                mostrar(); lista.style.display = 'none'; lista.after(botao);
+                botao.onclick = () => {
+                    const j = janela('<h3 class="text-lg font-bold">Escolha seu título</h3>' + [...lista.options].map(o => `<button data-v="${esc(o.value)}" class="w-full p-3 rounded-lg ${o.value === lista.value ? 'bg-[#5865f2]' : 'bg-white/10'}"><span>${esc(o.value)}</span></button>`).join(''));
+                    j.onclick = e => {
+                        const b = e.target.closest('button'); if (!b) return;
+                        lista.value = b.dataset.v; lista.onchange(); mostrar(); j.remove();
+                    };
+                };
+            },
+            async enter() {
+                await v10.enter.call(this);
+                entregarPremios(); minhasMolduras();
+                // Conversa lida em outro aparelho também zera o contador aqui
+                privado().doc('state').onSnapshot(s => {
+                    if (s.metadata.hasPendingWrites) return;
+                    const remotos = JSON.parse(s.data()?.nexus_friends || '{}');
+                    let mudou = false;
+                    Object.entries(this.friends).forEach(([id, f]) => {
+                        const lido = remotos[id]?.lido || 0;
+                        if (lido > (f.lido || 0)) { f.lido = lido; f.unread = 0; mudou = true; }
+                    });
+                    if (mudou) this.renderContactList();
+                });
+            },
+            ganhar(n) { v10.ganhar.call(this, n); entregarPremios(); },
+            openChat(id) { if (this.friends[id]) this.friends[id].lido = Date.now(); v10.openChat.call(this, id); },
+            updateTitle() {
+                const aberto = this.friends[this.activeFriendId];
+                if (aberto?.unread && !document.hidden) { aberto.unread = 0; aberto.lido = Date.now(); this.saveFriends(); }
+                v10.updateTitle.call(this);
+            }
         });
 
         window.onload = () => app.init();
