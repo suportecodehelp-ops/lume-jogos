@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Nexus Chat</title>
+    <title>WellD</title>
+    <link rel="icon" href="icon.svg">
     <meta name="google" content="notranslate">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -86,15 +87,49 @@
         :has(> img[src*="avataaars"]), :has(> img[src*="dicebear"]) { background: transparent !important; }
         #setup-screen.login > div > :not(h1):not(button) { display: none !important; }
         @media (min-width: 768px) { #mail-modal > div { max-width: 760px !important; } }
+        body, #setup-screen, #splash, #login { background: radial-gradient(circle at 15% 10%, #3b2a8c, transparent 45%), radial-gradient(circle at 90% 90%, #0b5fa5, transparent 45%), #0c0d14 !important; }
+        [class*="bg-[#1"], [class*="bg-[#2"], [class*="bg-[#3"] { background-color: rgba(255,255,255,.05) !important; }
+        .vidro, [id$="-modal"] > div, .sidebar, header { background: rgba(22,23,36,.72) !important; backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,.1); }
+        .vidro, [id$="-modal"] > div { border-radius: 16px; box-shadow: 0 20px 60px #0008; }
+        select option { background: #1e1f22; }
+        input, textarea, select { border: 1px solid rgba(255,255,255,.12); }
+        .cfg { display: flex !important; flex-direction: column; }
+        .cfg > [data-s] { display: none; }
+        .cfg[data-tab=av] > [data-s=av], .cfg[data-tab=eu] > [data-s=eu], .cfg[data-tab=id] > [data-s=id] { display: block; }
+        .cfg > .av { flex: 1; min-height: 0; }
+        .ic { min-width: 40px; height: 40px; border-radius: 12px; color: #b5bac1; transition: .15s; position: relative; }
+        .ic:hover { background: #5865f2; color: #fff; }
+        #trilho { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 68px; flex-shrink: 0; padding: 12px 0; background: rgba(10,11,18,.8); z-index: 55; }
+        #trilho .ic { width: 46px; height: 46px; background: #ffffff0d; }
+        #mail-badge { position: absolute; top: -4px; right: -2px; font-size: 11px; font-weight: 700; color: #fff; background: #f23f43; border-radius: 9px; padding: 0 5px; }
+        #mail-badge:empty { display: none; }
+        .sidebar button[onclick^="app.openAddFriend"], .sidebar button[onclick^="app.copyInvite"] { display: none; }
+        button { transition: filter .15s; } button:hover { filter: brightness(1.15); }
+        .capa { height: 80px; margin: -16px -16px -50px; border-radius: 14px 14px 0 0; background: linear-gradient(120deg, #5865f2, #9b59f6); }
+        .capa ~ img:not(.bandeira) { position: relative; }
+        .xis { width: 40px !important; height: 40px; padding: 0 !important; margin-left: auto; display: block; background: #ffffff14 !important; border-radius: 50% !important; }
+        #menu-cfg { flex-wrap: wrap; } #menu-cfg span { display: block; font-size: 11px; }
+        @media (min-width: 768px) {
+            .cfg { display: grid !important; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 24px; }
+            .cfg > * { grid-column: 2; }
+            .cfg > #menu-cfg { grid-column: 1; grid-row: 1 / 8; flex-direction: column; flex-wrap: nowrap; border-right: 1px solid #ffffff1a; padding-right: 12px; }
+            #menu-cfg button { flex: none; display: flex; align-items: center; gap: 12px; text-align: left; } #menu-cfg span { font-size: 14px; }
+            .cfg[data-tab=av] > .av { grid-row: 1 / 6; height: 100%; }
+        }
+        @media (max-width: 767.98px) {
+            #trilho { position: fixed; bottom: 0; left: 0; right: 0; width: 100%; height: calc(64px + env(safe-area-inset-bottom)); flex-direction: row; justify-content: space-around; padding: 8px 0; }
+            #trilho.no-chat { display: none; }
+            #trilho:not(.no-chat) ~ * .sidebar, #trilho ~ .sidebar { padding-bottom: 64px; }
+        }
     </style>
 </head>
 <body class="flex">
 
-    <div id="splash" class="fixed inset-0 z-[150] bg-[#313338] flex flex-col items-center justify-center gap-4"><h1 class="text-3xl font-bold text-white">Nexus Chat</h1><p class="text-gray-400 animate-pulse">Carregando...</p></div>
+    <div id="splash" class="fixed inset-0 z-[150] flex items-center justify-center"><svg width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest"><rect width="64" height="64" rx="18" fill="#5865f2"/><path d="M12 19l8 26 12-20 12 20 8-26" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxZTc2Y2Y3Ni02MjNiLTQzNGYtODEyZS00NTYxMWFjYWI4OTMAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaEiI546lPG5ShNjlv6PELp8AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmYTEzYmI3Ny1iZDVlLTQ5NzQtODFlOS0wYzQ5MjA0YTJiMDJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoAbNgS2aeYCQCtosOszz/uAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggCTnFV/VrET3ahA1sfR1WbdDChReuAMSGzLeZxeE50zKkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaB+HV2iFbBZxe4p7juU6vJcAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIA40hMtZksV9yEEss0U6VQzj5gXIN/wU3sxg1Mcc8MpKZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQEyZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjFlNzZjZjc2LTYyM2ItNDM0Zi04MTJlLTQ1NjExYWNhYjg5My9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjQxYzQ1MDI0LWE4YzgtNDM5OS1hOGI1LTUwODdiMmQ4YmY3YXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAJOcVX9WsRPdqEDWx9HVZt0MKFF64AxIbMt5nF4TnTMqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggbbkik1URRUV8Q3/+a2TXNCBl1ZOlVNnfD3ZtoyCitv6iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggbDh6VhbgLEP/xIbsrUvNUe3uqj0mHwO6eO91Luuhqjp0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJMo2eeNcy6HGcTqlryyvy+TGbsZ1G8wQfKeDGJ4in2sUieT1cKy+EgMejdONJG4JVGXUa7bdBU4Qs6pRfARYVk=</c2pa:manifest></metadata></svg></div>
 
     <div id="setup-screen" class="fixed inset-0 bg-[#313338] z-[100] flex items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
-            <h1 class="text-3xl font-bold mb-6 text-white">Nexus Chat</h1>
+            <h1 class="text-3xl font-bold mb-6 text-white">WellD</h1>
             <div class="mb-6">
                 <label class="block text-xs font-bold text-gray-400 mb-3 uppercase text-left">Escolha seu Avatar</label>
                 <div id="setup-avatar-grid" class="grid grid-cols-4 gap-3">
@@ -126,7 +161,7 @@
 
     <div id="sidebar" class="sidebar flex flex-col border-r border-[#1e1f22]">
         <div class="p-4 shadow-sm font-bold flex justify-between items-center bg-[#2b2d31] border-b border-[#1e1f22] flex-shrink-0">
-            <span>Nexus Chat</span>
+            <span>WellD</span>
             <button onclick="app.toggleSidebar()" class="md:hidden"><i class="fas fa-times"></i></button>
         </div>
         
@@ -164,7 +199,7 @@
             <div class="flex items-center gap-3">
                 <button onclick="app.toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-bars"></i> <span id="menu-badge" class="text-red-400 text-xs font-bold"></span></button>
                 <i class="fas fa-at text-gray-400"></i>
-                <span class="font-bold flex items-center gap-2" id="chat-title">Nexus Chat</span>
+                <span class="font-bold flex items-center gap-2" id="chat-title">WellD</span>
             </div>
             <div class="flex items-center gap-4 text-gray-400">
                 <button onclick="app.startCall('audio')" class="hover:text-white hidden" id="btn-call-audio"><i class="fas fa-phone"></i></button>
@@ -197,7 +232,7 @@
                         <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
                     </label>
                 </div>
-                <textarea id="msg-input" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
+                <textarea id="msg-input" maxlength="2119" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
                     <i class="fas fa-paper-plane text-lg"></i>
                 </button>
@@ -302,7 +337,7 @@
     <!-- Modal Alerta/Confirmação Personalizado -->
     <div id="alert-modal" class="fixed inset-0 bg-black/70 z-[200] hidden items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-6 rounded-lg w-full max-w-sm border-t-4 border-[#5865f2] shadow-2xl">
-            <h3 id="alert-title" class="text-white font-bold mb-2 text-lg">Nexus Chat</h3>
+            <h3 id="alert-title" class="text-white font-bold mb-2 text-lg">WellD</h3>
             <p id="alert-message" class="text-gray-300 font-medium mb-6"></p>
             <div class="flex gap-3">
                 <button id="alert-cancel-btn" onclick="app.closeAlert(false)" class="hidden flex-1 bg-[#383a40] hover:bg-[#4e5058] text-white p-2.5 rounded font-bold transition" data-i18n="cancel">Cancelar</button>
@@ -686,7 +721,7 @@
                     if (this.activeFriendId) {
                         this.activeFriendId = null;
                         document.getElementById('chat-input-area').classList.add('hidden');
-                        document.getElementById('chat-title').innerText = 'Nexus Chat';
+                        document.getElementById('chat-title').innerText = 'WellD';
                         document.getElementById('btn-call-audio').classList.add('hidden');
                         document.getElementById('btn-call-video').classList.add('hidden');
                         this.updateTitle();
@@ -781,7 +816,7 @@
             },
 
             alertCallback: null,
-            showAlert(msg, title = "Nexus Chat", isConfirm = false, callback = null) {
+            showAlert(msg, title = "WellD", isConfirm = false, callback = null) {
                 const modal = document.getElementById('alert-modal');
                 document.getElementById('alert-title').innerText = title;
                 document.getElementById('alert-message').innerText = msg;
@@ -1083,7 +1118,7 @@ sendFriendRequest() {
             closeCurrentChat() {
                 if (this.activeFriendId) history.back();
                 this.activeFriendId = null;
-                document.getElementById('chat-title').innerText = 'Nexus Chat';
+                document.getElementById('chat-title').innerText = 'WellD';
                 document.getElementById('chat-input-area').classList.add('hidden');
                 this.renderMessages();
                 document.getElementById('btn-call-audio').classList.add('hidden');
@@ -1733,9 +1768,9 @@ sendFriendRequest() {
                 let total = 0;
                 Object.values(this.friends).forEach(f => total += (f.unread || 0));
                 if (total > 0) {
-                    document.title = `● (${total}) Nexus Chat`;
+                    document.title = `● (${total}) WellD`;
                 } else {
-                    document.title = `Nexus Chat`;
+                    document.title = `WellD`;
                 }
             },
 
@@ -2551,7 +2586,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                 if (data.type !== 'text' || !this.friends[from]) return v6.handleData.call(this, from, data);
                 const orig = String(data.content || ''), tl = this.config.lang;
                 const content = await this.translateText(orig, tl);
-                this.original = { orig, tl };
+                this.original = { orig, tl, mid: data.mid, reply: data.reply };
                 const fim = v6.handleData.call(this, from, { ...data, content, lang: tl });
                 this.original = null;
                 return fim;
@@ -2730,8 +2765,262 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
         const meuPerfil = el('my-id-display').parentElement;
         meuPerfil.style.cursor = 'pointer'; meuPerfil.onclick = () => app.perfil(app.user.uid);
         const sair = document.createElement('button');
-        sair.className = 'w-full mt-2 p-2 rounded bg-red-600 font-bold'; sair.textContent = 'Sair da conta'; sair.onclick = () => app.sair();
+        sair.className = 'w-full mt-2 p-3 rounded bg-red-600 font-bold self-start'; sair.textContent = 'Sair da conta'; sair.onclick = () => app.sair();
         el('settings-lang-select').parentElement.parentElement.appendChild(sair);
+
+        // ===== WellD: login, ações nas mensagens, molduras, telas e confirmações =====
+        const LOGO = '<svg viewBox="0 0 64 64" width="96" height="96"><rect width="64" height="64" rx="18" fill="#5865f2"/><path d="M12 19l8 26 12-20 12 20 8-26" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const MOLDURAS = { nenhuma: [0, 'none'], bronze: [5, '0 0 0 4px #cd7f32'], prata: [10, '0 0 0 4px #cfd8dc'], ouro: [20, '0 0 0 4px #ffd54a,0 0 12px #ffd54a'], neon: [30, '0 0 0 3px #0ff,0 0 16px #f0f'], diamante: [50, '0 0 0 4px #b9f2ff,0 0 20px #7df9ff'] };
+        const moldar = (img, m) => { if (img && MOLDURAS[m]) Object.assign(img.style, { boxShadow: MOLDURAS[m][1], borderRadius: '50%' }); };
+        NOVOS.push('E-mail','Senha','Entrar','Criar conta','Nome de usuário','Esqueceu a senha?','Já tenho uma conta','Copiar','Responder','Fixar','Desafixar','Editar','Apagar','Salvar','Cancelar','Confirmar','Apagar esta mensagem?','Limpar o correio?','Bloquear esta pessoa?','Sair da conta?','editado','Mensagens fixadas','Moldura');
+        const v7 = {}; ['screen','publish','finalizeSend','sendOrQueue','addMessageToStore','handleData','renderMessages','renderContactList','perfil','sair','renderPendingRequests','openMail','toggleSettings','showAlert'].forEach(k => v7[k] = app[k]);
+        const janela = html => { const t = document.createElement('div'); t.className = 'fora fixed inset-0 z-[165] bg-black/60 flex items-center justify-center p-4'; t.innerHTML = `<div class="vidro p-4 w-full max-w-sm max-h-[85vh] overflow-y-auto space-y-2">${html}</div>`; document.body.appendChild(t); return t; };
+        const confirmar = (texto, sim) => v7.showAlert.call(app, texto, 'WellD', true, ok => ok && sim());
+        const gravarMsg = (f, m) => m._id && privado().doc(m._id).set({ f, msg: m });
+        const apagarMsg = (f, m) => { app.chats[f] = app.chats[f].filter(x => x !== m); if (m._id) privado().doc(m._id).delete(); app.renderMessages(); };
+
+        Object.assign(app, {
+            screen(q) {
+                el('login').style.display = q === 'login' ? 'flex' : 'none';
+                if (q === 'login') { el('splash').style.display = el('setup-screen').style.display = 'none'; return; }
+                if (q === 'novo' && this.novoNome) memoria.nexus_name = this.config.name = this.novoNome;
+                v7.screen.call(this, q);
+            },
+            async entrar(criar) {
+                const email = el('l-email').value.trim(), senha = el('l-senha').value, a = firebase.auth();
+                this.config.lang = el('l-lang').value;
+                try {
+                    if (!criar) return await a.signInWithEmailAndPassword(email, senha);
+                    this.novoNome = el('l-nome').value.trim();
+                    if (!this.novoNome) return this.showAlert(this.t('namePrompt'));
+                    const c = await a.createUserWithEmailAndPassword(email, senha);
+                    await c.user.updateProfile({ displayName: this.novoNome });
+                } catch (e) { this.showAlert(e.message); }
+            },
+            publish() {
+                v7.publish.call(this);
+                if (!memoria.nexus_desde) localStorage.setItem('nexus_desde', Date.now());
+                userDoc(this.user.uid).set({ desde: Number(memoria.nexus_desde), moldura: memoria.nexus_moldura || '' }, { merge: true });
+            },
+            sair() { confirmar('Sair da conta?', () => v7.sair.call(this)); },
+
+            finalizeSend(id, msg) {
+                msg.mid = Date.now() + Math.random().toString(36).slice(2, 6);
+                if (this.resposta) { msg.reply = this.resposta; this.resposta = null; el('respondendo').textContent = ''; }
+                v7.finalizeSend.call(this, id, msg);
+            },
+            sendOrQueue(id, d) {
+                if (d.type === 'text' || d.type === 'file') { const m = [...(this.chats[id] || [])].reverse().find(x => x.isMe); if (m) { d.mid = m.mid; d.reply = m.reply; } }
+                v7.sendOrQueue.call(this, id, d);
+            },
+            addMessageToStore(f, m) { if (!m.isMe && this.extra) Object.assign(m, this.extra); v7.addMessageToStore.call(this, f, m); },
+            async handleData(from, d) {
+                if (['edit','delete','pin'].includes(d.type)) {
+                    const m = this.friends[from] && (this.chats[from] || []).find(x => x.mid === d.mid);
+                    if (!m || (d.type !== 'pin' && m.isMe)) return;
+                    if (d.type === 'delete') return apagarMsg(from, m);
+                    if (d.type === 'pin') m.pin = d.on;
+                    else { m.orig = d.content; m.text = await this.translateText(d.content, this.config.lang); m.tl = this.config.lang; m.edit = true; }
+                    gravarMsg(from, m); return this.renderMessages();
+                }
+                if (d.type === 'file') this.extra = { mid: d.mid, reply: d.reply };
+                const fim = v7.handleData.call(this, from, d);
+                this.extra = null;
+                return fim;
+            },
+            acoes(id, m) {
+                const itens = [['copy','Copiar'], ['reply','Responder'], ['thumbtack', m.pin ? 'Desafixar' : 'Fixar'], ...(m.isMe && !m.isFile ? [['pen','Editar']] : []), ['trash','Apagar']];
+                const t = janela(itens.map(([i, r]) => `<button data-a="${i}" class="w-full text-left p-3 rounded hover:bg-white/10 ${i === 'trash' ? 'text-red-400' : ''}"><i class="fas fa-${i} w-6"></i> <span>${r}</span></button>`).join(''));
+                t.onclick = e => {
+                    const a = e.target.closest('button')?.dataset.a; if (!a) return;
+                    t.remove();
+                    if (a === 'copy') navigator.clipboard.writeText(m.text || '');
+                    if (a === 'reply') { this.resposta = { n: m.sender, t: (m.text || m.fileData?.name || '').slice(0, 80) }; el('respondendo').textContent = `↩ ${this.resposta.n}: ${this.resposta.t} ✕`; el('msg-input').focus(); }
+                    if (a === 'thumbtack') { m.pin = !m.pin; gravarMsg(id, m); if (m.mid) this.push(id, { type: 'pin', mid: m.mid, on: m.pin }); this.renderMessages(); }
+                    if (a === 'trash') confirmar('Apagar esta mensagem?', () => { if (m.isMe && m.mid) this.push(id, { type: 'delete', mid: m.mid }); apagarMsg(id, m); });
+                    if (a === 'pen') {
+                        const j = janela(`<textarea maxlength="2119" rows="5" class="w-full p-2 rounded bg-black/40"></textarea><button class="w-full bg-[#5865f2] p-2 rounded">Salvar</button>`), campo = j.querySelector('textarea');
+                        campo.value = m.text;
+                        j.querySelector('button').onclick = () => { const v = campo.value.trim(); if (!v) return; m.text = v; m.edit = true; gravarMsg(id, m); if (m.mid) this.push(id, { type: 'edit', mid: m.mid, content: v }); j.remove(); this.renderMessages(); };
+                    }
+                };
+            },
+            renderMessages() {
+                v7.renderMessages.call(this);
+                const id = this.activeFriendId, hist = this.chats[id] || [];
+                const linhas = [...el('chat-messages').children].filter(c => c.textContent !== traduzirUI('Novas mensagens'));
+                hist.forEach((m, i) => {
+                    const l = linhas[i]; if (!l || m.isCallLog) return;
+                    l.style.position = 'relative';
+                    l.oncontextmenu = e => { e.preventDefault(); this.acoes(id, m); };
+                    l.insertAdjacentHTML('afterbegin', (m.reply ? `<div class="w-full text-xs text-gray-400 pl-12 truncate">↩ ${esc(m.reply.n)}: ${esc(m.reply.t)}</div>` : '') + `<button class="absolute right-1 top-0 px-2 text-gray-400">${m.pin ? '📌 ' : ''}${m.edit ? '<small>editado</small> ' : ''}<i class="fas fa-ellipsis"></i></button>`);
+                    l.style.flexWrap = 'wrap';
+                    l.querySelector('button').onclick = () => this.acoes(id, m);
+                });
+            },
+            fixadas() {
+                const p = (this.chats[this.activeFriendId] || []).filter(m => m.pin);
+                janela('<h3 class="font-bold">Mensagens fixadas</h3>' + p.map(m => `<div class="p-2 rounded bg-white/5 text-sm"><b>${esc(m.sender)}</b><br>${esc(m.text || m.fileData?.name)}</div>`).join(''));
+            },
+
+            renderContactList() {
+                v7.renderContactList.call(this);
+                document.querySelectorAll('.sidebar button[onclick^="app.removeFriend"]').forEach(b => {
+                    const u = this.users[b.getAttribute('onclick').split("'")[1]];
+                    let l = b; while (l.parentElement && !l.querySelector('img:not(.bandeira)')) l = l.parentElement;
+                    moldar(l.querySelector('img:not(.bandeira)'), u?.moldura);
+                });
+            },
+            perfil(id) {
+                v7.perfil.call(this, id);
+                const u = this.users[id], tela = document.body.lastElementChild; if (!u) return;
+                tela.classList.add('fora'); tela.firstElementChild.classList.add('vidro');
+                const foto = tela.querySelector('img:not(.bandeira)'); moldar(foto, u.moldura);
+                if (u.avatar?.includes('/avataaars/')) {
+                    const url = new URL(u.avatar), grade = document.createElement('div'); grade.className = 'grid grid-cols-3 gap-2';
+                    ['top','eyes','eyebrows','mouth','facialHair','accessories','clothing'].forEach(k => {
+                        const v = url.searchParams.get(k); if (!v || url.searchParams.get(k + 'Probability') === '0') return;
+                        const s = new URL(url); s.searchParams.delete('backgroundColor');
+                        grade.insertAdjacentHTML('beforeend', `<figure class="bg-black/30 rounded-lg p-1 text-center text-xs"><img src="${esc(s.href)}">${abas.find(a => a[0] === k)[1]}</figure>`);
+                    });
+                    const titulo = [...tela.querySelectorAll('div')].find(d => /Itens do avatar|^Avatar/i.test(d.textContent) && !d.children.length);
+                    if (titulo) { while (titulo.nextElementSibling?.tagName === 'DIV') titulo.nextElementSibling.remove(); titulo.after(grade); }
+                }
+                if (id !== this.user.uid) return;
+                const s = document.createElement('div'); s.className = 'flex gap-3 justify-center flex-wrap py-2';
+                Object.entries(MOLDURAS).forEach(([nome, [req, sombra]]) => {
+                    const b = document.createElement('button'), pode = this.nivel() >= req;
+                    b.title = nome; b.textContent = pode ? '' : '🔒' + req; b.style.cssText = `width:40px;height:40px;border-radius:50%;background:#fff2;font-size:10px;box-shadow:${sombra};opacity:${pode ? 1 : .4}`;
+                    b.onclick = () => { if (!pode) return; localStorage.setItem('nexus_moldura', nome); moldar(foto, nome); this.publish(); };
+                    s.appendChild(b);
+                });
+                foto.after(s);
+            },
+            renderPendingRequests() {
+                v7.renderPendingRequests.call(this);
+                el('pending-list')?.querySelectorAll('button').forEach(b => {
+                    if (b.textContent !== 'Bloquear' && b.textContent !== traduzirUI('Bloquear')) return;
+                    if (b.confirmado) return; b.confirmado = true;
+                    const acao = b.onclick; b.onclick = () => confirmar('Bloquear esta pessoa?', acao);
+                });
+            },
+            openMail() {
+                v7.openMail.call(this);
+                const b = el('mail-list').firstElementChild, acao = b?.onclick;
+                if (acao) b.onclick = () => confirmar('Limpar o correio?', acao);
+            }
+        });
+
+        // Tela de login
+        const campo = (id, rotulo, tipo) => `<label class="block text-xs font-bold text-gray-300"><span>${rotulo}</span><input id="${id}" type="${tipo}" class="w-full mt-1 p-3 rounded-lg bg-black/40 text-white text-base"></label>`;
+        document.body.insertAdjacentHTML('beforeend', `<div id="login" class="fixed inset-0 z-[140] hidden items-center justify-center p-4 overflow-y-auto">
+            <div class="vidro w-full max-w-md p-6 space-y-3 text-center my-auto">
+                <div class="flex justify-center">${LOGO}</div>
+                <select id="l-lang" class="p-2 rounded-lg bg-black/40 text-white">${el('user-lang').innerHTML}</select>
+                <div id="l-caixa-nome" class="text-left hidden">${campo('l-nome', 'Nome de usuário', 'text')}</div>
+                <div class="text-left space-y-3">${campo('l-email', 'E-mail', 'email')}${campo('l-senha', 'Senha', 'password')}</div>
+                <button id="l-esqueci" class="block text-sm text-indigo-300">Esqueceu a senha?</button>
+                <button id="l-entrar" class="w-full bg-[#5865f2] p-3 rounded-lg font-bold">Entrar</button>
+                <button id="l-google" class="w-full bg-white text-gray-800 p-3 rounded-lg font-bold"><i class="fab fa-google"></i> Google</button>
+                <button id="l-trocar" class="text-sm text-indigo-300">Criar conta</button>
+            </div></div>`);
+        let criando = false;
+        el('l-lang').value = app.config.lang;
+        el('l-lang').onchange = e => app.applyLanguage(e.target.value);
+        el('l-entrar').onclick = () => app.entrar(criando);
+        el('l-google').onclick = () => { app.config.lang = el('l-lang').value; app.start(); };
+        el('l-esqueci').onclick = () => firebase.auth().sendPasswordResetEmail(el('l-email').value.trim()).then(() => app.showAlert(el('l-email').value), e => app.showAlert(e.message));
+        el('l-trocar').onclick = () => { criando = !criando; el('l-caixa-nome').classList.toggle('hidden', !criando); el('l-entrar').textContent = criando ? 'Criar conta' : 'Entrar'; el('l-trocar').textContent = criando ? 'Já tenho uma conta' : 'Criar conta'; };
+        el('splash').innerHTML = LOGO;
+
+        // Configurações em telas separadas, escolhidas por ícones
+        const cfg = el('settings-lang-select').parentElement.parentElement; cfg.classList.add('cfg');
+        const marca = (id, s) => { let n = el(id); while (n.parentElement !== cfg) n = n.parentElement; n.dataset.s = s; };
+        marca('settings-avatar-grid', 'av'); marca('settings-thinking', 'eu'); marca('settings-name-display', 'eu'); marca('settings-lang-select', 'id');
+        const nav = document.createElement('nav'); nav.className = 'flex gap-2 mb-3';
+        nav.innerHTML = [['av','shirt'],['eu','user'],['id','globe']].map(([s, i]) => `<button data-t="${s}" class="flex-1 p-3 rounded-lg bg-white/10"><i class="fas fa-${i}"></i></button>`).join('') + '<button class="flex-1 p-3 rounded-lg bg-red-600/70"><i class="fas fa-right-from-bracket"></i></button>';
+        nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) cfg.dataset.tab = b.dataset.t; else app.sair(); };
+        [...cfg.children].filter(c => c.textContent.trim() === 'Sair da conta').forEach(c => c.remove());
+        cfg.prepend(nav); cfg.dataset.tab = 'av';
+
+        el('mail-badge').parentElement.innerHTML = '<i class="fas fa-envelope text-lg"></i> <span id="mail-badge" class="text-red-400"></span>';
+        el('chat-title').insertAdjacentHTML('afterend', '<button onclick="app.fixadas()" class="ml-auto mr-3 text-gray-400"><i class="fas fa-thumbtack"></i></button>');
+        el('chat-input-area').insertAdjacentHTML('afterbegin', '<div id="respondendo" class="text-xs text-indigo-300 cursor-pointer" onclick="app.resposta=null;this.textContent=\'\'"></div>');
+
+        // Clique no espaço vazio fecha a janela
+        document.addEventListener('click', e => {
+            const t = e.target;
+            if (t.id === 'settings-modal') return app.closeSettingsModal();
+            if (t.classList.contains('fora')) return t.remove();
+            if (/-modal$/.test(t.id) && !/alert|incoming/.test(t.id)) t.style.display = 'none';
+        });
+
+        // ===== Organização estilo Discord: trilho de ícones e uma tela para cada coisa =====
+        NOVOS.push('Amigos','Buscar conversa','Buscar amigo','Boas-vindas de volta!','Minha conta','Idioma','Sair','Avatar','Conversas','Perfil','Correio','Configurações','Adicionar amigo','Mensagem');
+        const v8 = {}; ['renderContactList','renderMessages','perfil'].forEach(k => v8[k] = app[k]);
+        const icone = (i, rotulo, extra = '') => `<button title="${rotulo}" class="ic ${extra}"><i class="fas fa-${i}"></i></button>`;
+
+        const trilho = document.createElement('nav');
+        trilho.id = 'trilho';
+        trilho.innerHTML = icone('comments', 'Conversas') + icone('user-group', 'Amigos') + `<button title="Correio" class="ic"><i class="fas fa-envelope"></i><span id="mail-badge"></span></button>` + icone('user', 'Perfil') + icone('gear', 'Configurações');
+        el('mail-badge').parentElement.remove();
+        document.body.prepend(trilho);
+        [() => app.closeCurrentChat(), () => app.telaAmigos(), () => app.openMail(), () => app.perfil(app.user.uid), () => app.toggleSettings()].forEach((f, i) => trilho.children[i].onclick = f);
+
+        const busca = document.createElement('input');
+        busca.id = 'busca-conversa'; busca.placeholder = 'Buscar conversa'; busca.className = 'w-full mb-3 p-2 rounded-lg bg-black/40 text-sm text-white';
+        el('sidebar').querySelector('[data-i18n="directMessages"]').before(busca);
+        busca.oninput = () => app.filtrarConversas();
+
+        Object.assign(app, {
+            filtrarConversas() {
+                const q = busca.value.trim().toLowerCase();
+                document.querySelectorAll('.sidebar button[onclick^="app.removeFriend"]').forEach(b => {
+                    const f = this.friends[b.getAttribute('onclick').split("'")[1]];
+                    let l = b; while (l.parentElement && !l.querySelector('.text-sm.font-bold')) l = l.parentElement;
+                    l.style.display = !q || String(f?.name).toLowerCase().includes(q) ? '' : 'none';
+                });
+            },
+            renderContactList() { v8.renderContactList.call(this); this.filtrarConversas(); },
+            renderMessages() { v8.renderMessages.call(this); trilho.classList.toggle('no-chat', !!this.activeFriendId); el('acoes-topo').style.display = this.activeFriendId ? '' : 'none'; },
+            telaAmigos() {
+                const t = janela(`<div class="flex items-center gap-2"><h3 class="flex-1 text-lg font-bold">Amigos</h3>${icone('user-plus', 'Adicionar amigo', 'novo')}${icone('xmark', 'Fechar', 'sai')}</div>
+                    <input placeholder="Buscar amigo" class="w-full p-2 rounded-lg bg-black/40"><div class="lista space-y-1"></div>`);
+                const lista = t.querySelector('.lista');
+                Object.entries(this.friends).forEach(([id, f]) => {
+                    const u = this.users[id] || f, l = document.createElement('div');
+                    l.className = 'flex items-center gap-2 p-2 rounded-lg hover:bg-white/10'; l.dataset.n = String(f.name).toLowerCase();
+                    l.innerHTML = `<img src="${avatarSeguro(u.avatar)}" class="w-10 h-10"><span class="flex-1 truncate">${bandeira(u.lang)}${esc(f.name)}</span>${icone('message', 'Mensagem')}${icone('circle-user', 'Perfil')}`;
+                    moldar(l.querySelector('img'), u.moldura);
+                    const [m, p] = l.querySelectorAll('button');
+                    m.onclick = () => { t.remove(); this.openChat(id); };
+                    p.onclick = () => this.perfil(id);
+                    lista.appendChild(l);
+                });
+                t.querySelector('input').oninput = e => [...lista.children].forEach(l => l.style.display = l.dataset.n.includes(e.target.value.toLowerCase()) ? '' : 'none');
+                t.querySelector('.novo').onclick = () => { t.remove(); this.openAddFriendModal(); };
+                t.querySelector('.sai').onclick = () => t.remove();
+            },
+            perfil(id) {
+                v8.perfil.call(this, id);
+                if (this.users[id]) document.body.lastElementChild.firstElementChild.insertAdjacentHTML('afterbegin', '<div class="capa"></div>');
+            }
+        });
+
+        el('chat-title').nextElementSibling.outerHTML = `<span id="acoes-topo" class="ml-auto flex gap-1 mr-2">${icone('thumbtack', 'Mensagens fixadas')}${icone('circle-user', 'Perfil')}</span>`;
+        const topo = el('acoes-topo').children;
+        topo[0].onclick = () => app.fixadas();
+        topo[1].onclick = () => app.perfil(app.activeFriendId);
+
+        // Botões "Fechar" das janelas viram um X
+        document.querySelectorAll('[id$="-modal"] button, #settings-modal button').forEach(b => {
+            if (b.textContent.trim() !== 'Fechar') return;
+            b.innerHTML = '<i class="fas fa-xmark"></i>'; b.title = 'Fechar'; b.classList.add('xis'); b.removeAttribute('data-i18n');
+        });
+        // Menu das configurações com ícone e nome, como no Discord
+        ['Avatar', 'Minha conta', 'Idioma', 'Sair'].forEach((r, i) => nav.children[i].insertAdjacentHTML('beforeend', `<span>${r}</span>`));
+        nav.id = 'menu-cfg';
+        el('l-caixa-nome').previousElementSibling.insertAdjacentHTML('beforebegin', '<h2 class="text-2xl font-bold">Boas-vindas de volta!</h2>');
 
         window.onload = () => app.init();
     </script>

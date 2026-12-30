@@ -6,7 +6,7 @@ self.addEventListener('notificationclick', e => {
 async function avisar(d) {
     const janelas = await clients.matchAll({ type: 'window' });
     if (janelas.some(c => c.visibilityState === 'visible')) return;
-    const nome = d.title || 'Nexus Chat';
+    const nome = d.title || 'WellD';
     const ligando = d.kind === 'calling';
     const chamada = ligando || d.kind === 'call_missed';
     const tag = (chamada ? 'chamada-' : 'conversa-') + nome;
