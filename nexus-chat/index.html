@@ -2110,7 +2110,7 @@ sendFriendRequest() {
                 userDoc(this.user.uid).collection('inbox').orderBy('at').onSnapshot(s => s.docChanges().forEach(c => {
                     if (c.type !== 'added') return;
                     const m = c.doc.data();
-                    fila = fila.then(async () => { this.inboxId = c.doc.id; await this.handleData(m.from, m.data); this.inboxId = null; await c.doc.ref.delete(); }).catch(e => console.error(e));
+                    fila = fila.then(async () => { if (!(m.data.type === 'typing' && Date.now() - m.at > 10000)) await this.handleData(m.from, { ...m.data, _id: c.doc.id, _at: m.at }); c.doc.ref.delete(); }).catch(e => console.error(e));
                 }));
                 this.enablePush();
             },
@@ -2261,8 +2261,6 @@ Cor: {}|Color: {}|Color: {}|Couleur : {}|Farbe: {}|Colore: {}|色: {}`.split('\n
                 }
                 if (data.type === 'call_ended' && this.incomingCall?.peer === 'NEXUS-' + from) (this.perdida = this.perdida || {})[from] = Date.now();
                 if (data.type === 'call_rejected') this.tocando = null;
-                // Traduz sempre: a pessoa pode escrever num idioma diferente do app dela
-                if (data.type === 'text' && this.friends[from]) data = { ...data, content: await this.translateText(String(data.content || ''), this.config.lang), lang: this.config.lang };
                 return v3.handleData.call(this, from, data);
             },
 
@@ -2342,6 +2340,139 @@ Cor: {}|Color: {}|Color: {}|Couleur : {}|Farbe: {}|Colore: {}|色: {}`.split('\n
                 if (this.upgrading || keep) return;
                 clearTimeout(this.rediscar); clearTimeout(this.limite); this.tocando = null;
                 if (id && !atendida) this.push(id, { type: 'call_missed' });
+            }
+        });
+
+        // ===== Correções: entrega, ordem, tradução, avisos, chamadas e cores =====
+        abas.splice(abas.findIndex(a => a[0] === 'backgroundColor'), 1);
+        TEXTOS.unshift(...`Chamada de voz não atendida {}|Voice call not answered {}|Llamada de voz sin respuesta {}|Appel vocal sans réponse {}|Sprachanruf nicht angenommen {}|Chiamata senza risposta {}|不在の音声通話 {}
+Chamada de vídeo não atendida {}|Video call not answered {}|Videollamada sin respuesta {}|Appel vidéo sans réponse {}|Videoanruf nicht angenommen {}|Videochiamata senza risposta {}|不在のビデオ通話 {}
+Chamada de voz recusada {}|Voice call declined {}|Llamada de voz rechazada {}|Appel vocal refusé {}|Sprachanruf abgelehnt {}|Chiamata rifiutata {}|拒否した音声通話 {}
+Chamada de vídeo recusada {}|Video call declined {}|Videollamada rechazada {}|Appel vidéo refusé {}|Videoanruf abgelehnt {}|Videochiamata rifiutata {}|拒否したビデオ通話 {}
+Cabelo|Hair|Pelo|Cheveux|Haare|Capelli|髪
+Chapéu|Hat|Sombrero|Chapeau|Hut|Cappello|帽子
+Acessório|Accessory|Accesorio|Accessoire|Accessoire|Accessorio|アクセサリー
+Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo enviar el mensaje.|Impossible d'envoyer le message.|Nachricht konnte nicht gesendet werden.|Impossibile inviare il messaggio.|メッセージを送信できませんでした。`.split('\n').map(l => { const t = l.split('|'); return { re: new RegExp('^' + t[0].replace('.', '\\.').replace('{}', '(.*)') + '$'), t }; }));
+
+        const v5 = {}; ['handleData','addMessageToStore','loadChats','enter','renderMessages','renderAvatarGrids','rejectCall'].forEach(k => v5[k] = app[k]);
+        Object.assign(app, {
+            async translateText(text, target, origem) {
+                if (!text || /^https?:\S+$/.test(text)) return text;
+                const pedir = async sl => {
+                    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${target}&dt=t&q=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(6000) });
+                    if (!r.ok) throw new Error(r.status);
+                    const j = await r.json();
+                    return { detectado: j[2], texto: j[0].map(p => p[0]).join('') };
+                };
+                for (let tentativa = 0; tentativa < 3; tentativa++) {
+                    try {
+                        let res = await pedir('auto');
+                        // Detecção falhou e nada mudou: usa o idioma de quem enviou
+                        if (res.detectado !== target && res.texto === text && origem && origem !== target) res = await pedir(origem);
+                        return res.texto;
+                    } catch (e) { await new Promise(ok => setTimeout(ok, 800 * (tentativa + 1))); }
+                }
+                return text;
+            },
+            async handleData(from, data) {
+                const amigo = this.friends[from];
+                if (data.type === 'not_friend') return amigo ? this.falhou(from) : undefined;
+                if (data.type === 'text' && amigo) data = { ...data, content: await this.translateText(String(data.content || ''), this.config.lang, data.lang), lang: this.config.lang };
+                // O identificador só vale durante a gravação desta mensagem, sem espera no meio
+                const recebida = data.type === 'text' || data.type === 'file';
+                if (recebida) { this.inboxId = data._id; this.inboxAt = data._at; }
+                const resultado = v5.handleData.call(this, from, data);
+                if (recebida) this.inboxId = this.inboxAt = null;
+                return resultado;
+            },
+            addMessageToStore(f, msg) {
+                msg.at = msg.at || this.inboxAt || Date.now();
+                msg._id = msg._id || 'm_' + (this.inboxId || msg.at + '_' + Math.random().toString(36).slice(2, 7));
+                const antigo = this.inboxId;
+                this.inboxId = msg._id.slice(2);
+                v5.addMessageToStore.call(this, f, msg);
+                this.inboxId = antigo;
+            },
+            async loadChats() {
+                await v5.loadChats.call(this);
+                Object.values(this.chats).forEach(l => l.sort((a, b) => (a.at || 0) - (b.at || 0)));
+            },
+            falhou(id) {
+                this.friends[id].removed = true; this.saveFriends();
+                const msg = [...(this.chats[id] || [])].reverse().find(m => m.isMe);
+                if (msg) { msg.failed = true; if (msg._id) privado().doc(msg._id).set({ f: id, msg }); }
+                this.renderMessages();
+                this.showAlert('Não foi possível enviar a mensagem.');
+            },
+            send() {
+                const id = this.activeFriendId, campo = el('msg-input');
+                if (!this.friends[id]?.removed) return base.send.call(this);
+                const texto = campo.value.trim();
+                if (!texto) return;
+                campo.value = '';
+                this.addMessageToStore(id, { sender: this.config.name, text: texto, isMe: true, failed: true, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+                this.renderMessages();
+                this.showAlert('Não foi possível enviar a mensagem.');
+            },
+            renderMessages() {
+                v5.renderMessages.call(this);
+                const linhas = [...el('chat-messages').children].filter(c => c.textContent !== traduzirUI('Novas mensagens'));
+                (this.chats[this.activeFriendId] || []).forEach((m, i) => { if (m.failed && linhas[i]) { linhas[i].style.color = '#f87171'; linhas[i].querySelectorAll('*').forEach(x => x.style.color = '#f87171'); } });
+            },
+            rejectCall() {
+                const c = this.incomingCall;
+                v5.rejectCall.call(this);
+                if (c) { const video = c.metadata?.type === 'video'; this.callLog(c.peer.replace('NEXUS-', ''), video ? 'video' : 'audio', `Chamada de ${video ? 'vídeo' : 'voz'} recusada`); }
+            },
+
+            // Aviso local quando a aba não está na tela, um por conversa
+            async system(nome, corpo) {
+                if (!window.Notification || Notification.permission !== 'granted' || !document.hidden) return;
+                const reg = await navigator.serviceWorker?.getRegistration();
+                if (!reg) { try { new Notification(nome, { body: corpo, tag: nome }); } catch (e) {} return; }
+                const tag = 'conversa-' + nome, antiga = (await reg.getNotifications({ tag }))[0]?.data || { linhas: [], total: 0 };
+                if (antiga.linhas.at(-1) === corpo) return;
+                const data = { linhas: [...antiga.linhas, corpo].slice(-5), total: antiga.total + 1 };
+                reg.showNotification(data.total > 1 ? `${nome} (${data.total})` : nome, { body: data.linhas.join('\n'), tag, renotify: true, data });
+            },
+
+            async enter() {
+                await v5.enter.call(this);
+                // Amigos aceitos em outro aparelho precisam existir aqui também
+                privado().doc('state').onSnapshot(s => {
+                    const lista = JSON.parse(s.data()?.nexus_friends || '{}');
+                    const novos = Object.keys(lista).filter(id => !this.friends[id]);
+                    if (s.metadata.hasPendingWrites || !novos.length) return;
+                    novos.forEach(id => this.friends[id] = lista[id]); this.renderContactList();
+                });
+            },
+            renderAvatarGrids() {
+                v5.renderAvatarGrids.call(this);
+                // Paleta própria: a do celular usa o idioma do aparelho
+                document.querySelectorAll('.ed input[type=color]').forEach(entrada => {
+                    const botao = document.createElement('button');
+                    botao.type = 'button'; botao.style.cssText = `width:48px;height:32px;border-radius:6px;border:2px solid #fff;vertical-align:middle;background:${entrada.value}`;
+                    const escolher = entrada.onchange;
+                    botao.onclick = e => { e.preventDefault(); this.paleta(entrada.value, cor => { entrada.value = cor; escolher(); }); };
+                    entrada.style.display = 'none'; entrada.disabled = true; entrada.after(botao);
+                });
+            },
+            paleta(inicial, pronto) {
+                const tela = document.createElement('div');
+                tela.className = 'fixed inset-0 z-[180] bg-black/70 flex items-center justify-center p-4';
+                const claro = [...Array(12)].map((_, i) => i * 30);
+                const hex = (h, s, l) => '#' + [0, 8, 4].map(n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+                tela.innerHTML = `<div class="bg-[#2b2d31] p-4 rounded-lg w-full max-w-xs space-y-3"><div class="amostra h-12 rounded" style="background:${inicial}"></div>
+                    <input type="range" min="0" max="360" value="25" class="w-full" style="background:linear-gradient(90deg,${claro.map(h => hex(h, 1, .5)).join(',')},red)">
+                    <input type="range" min="0" max="100" value="70" class="w-full" style="background:linear-gradient(90deg,gray,orange)">
+                    <input type="range" min="0" max="100" value="45" class="w-full" style="background:linear-gradient(90deg,black,gray,white)">
+                    <button class="ok w-full bg-[#5865f2] p-2.5 rounded font-bold">OK</button><button class="nao w-full p-2">Fechar</button></div>`;
+                let cor = inicial;
+                const [h, s, l] = tela.querySelectorAll('input');
+                [h, s, l].forEach(r => r.oninput = () => { cor = hex(+h.value, s.value / 100, l.value / 100); tela.querySelector('.amostra').style.background = cor; });
+                tela.querySelector('.ok').onclick = () => { tela.remove(); pronto(cor); };
+                tela.querySelector('.nao').onclick = () => tela.remove();
+                document.body.appendChild(tela);
             }
         });
 

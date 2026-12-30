@@ -9,7 +9,7 @@ async function avisar(d) {
     const nome = d.title || 'Nexus Chat';
     const ligando = d.kind === 'calling';
     const chamada = ligando || d.kind === 'call_missed';
-    const tag = (chamada ? 'chamada-' : 'conversa-') + (d.tag || nome);
+    const tag = (chamada ? 'chamada-' : 'conversa-') + nome;
     const opcoes = { body: d.body || '', tag, renotify: true };
     if (ligando) {
         Object.assign(opcoes, { requireInteraction: true, vibrate: [600, 300, 600, 300, 600, 300, 600], actions: [{ action: 'atender', title: '📞 Atender' }] });
@@ -20,6 +20,7 @@ async function avisar(d) {
         // Uma notificação por conversa, juntando as últimas mensagens
         const antigas = await self.registration.getNotifications({ tag });
         const anterior = antigas[0]?.data || { linhas: [], total: 0 };
+        if (anterior.linhas.at(-1) === opcoes.body) return;
         const dados = { linhas: [...anterior.linhas, opcoes.body].slice(-5), total: anterior.total + 1 };
         opcoes.data = dados;
         opcoes.body = dados.linhas.join('\n');
