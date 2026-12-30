@@ -135,8 +135,9 @@
             </div>
         </header>
 
-        <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-4">
-            <div class="text-center py-10 opacity-50" id="empty-chat-state">
+        <div class="flex-grow relative overflow-hidden">
+            <div id="chat-messages" class="absolute inset-0 overflow-y-auto p-4 space-y-4"></div>
+            <div id="empty-chat-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-10 opacity-50 pointer-events-none">
                 <i class="fas fa-comments text-5xl mb-4"></i>
                 <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
                 <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
@@ -318,7 +319,8 @@
                 ok: "OK",
                 confirmRemove: "Deseja remover este amigo? O histórico será apagado.",
                 removeTitle: "Remover Amigo",
-                toastRemoved: "Amigo removido."
+                toastRemoved: "Amigo removido.",
+                offlineMsg: "Mensagem recebida offline"
             },
             en: {
                 welcome: "Welcome to Nexus!",
@@ -355,7 +357,12 @@
                 namePrompt: "Please enter your name.",
                 ownIdError: "You cannot add your own ID.",
                 mediaError: "Could not access media: ",
-                ok: "OK"
+                thinking: "What I'm thinking now",
+                ok: "OK",
+                confirmRemove: "Do you want to remove this friend? History will be deleted.",
+                removeTitle: "Remove Friend",
+                toastRemoved: "Friend removed.",
+                offlineMsg: "Message received while offline"
             },
             es: {
                 welcome: "¡Bienvenido a Nexus!",
@@ -737,6 +744,7 @@
                         if (this.friends[peerId]) {
                             this.friends[peerId].lang = data.lang;
                             this.friends[peerId].avatar = data.avatar;
+                            this.friends[peerId].thinking = data.status || '';
                             this.saveFriends();
                             this.renderContactList();
                         }
@@ -886,43 +894,36 @@
                 this.activeFriendId = friendId;
                 if (!this.friends[friendId]) return;
                 
-            this.friends[friendId].unread = 0;
-            this.saveFriends();
-            this.updateTitle();
-            this.renderContactList();
+                this.friends[friendId].unread = 0;
+                this.saveFriends();
+                this.updateTitle();
+                this.renderContactList();
 
-            const flag = this.langFlags[this.friends[friendId].lang] || '';
-            document.getElementById('chat-title').innerHTML = `${friendId === 'SYSTEM' ? '' : flag} ${this.friends[friendId].name}`;
-            document.getElementById('empty-chat-state')?.style.setProperty('display', 'none');
-            document.getElementById('chat-input-area').classList.remove('hidden');
-            
-            document.getElementById('btn-call-audio').classList.remove('hidden');
-            document.getElementById('btn-call-video').classList.remove('hidden');
+                const flag = this.langFlags[this.friends[friendId].lang] || '';
+                document.getElementById('chat-title').innerHTML = `${friendId === 'SYSTEM' ? '' : flag} ${this.friends[friendId].name}`;
+                document.getElementById('chat-input-area').classList.remove('hidden');
+                
+                document.getElementById('btn-call-audio').classList.remove('hidden');
+                document.getElementById('btn-call-video').classList.remove('hidden');
 
-            document.getElementById('typing-indicator').innerText = '';
-            this.renderMessages();
-            this.connectTo(friendId);
-            setTimeout(() => {
-                const container = document.getElementById('chat-messages');
-                container.scrollTop = container.scrollHeight;
-            }, 100);
-        },
+                document.getElementById('typing-indicator').innerText = '';
+                this.renderMessages();
+                this.connectTo(friendId);
+                setTimeout(() => {
+                    const container = document.getElementById('chat-messages');
+                    container.scrollTop = container.scrollHeight;
+                }, 100);
+            },
 
-        closeCurrentChat() {
-            if (this.activeFriendId) history.back();
-            this.activeFriendId = null;
-            document.getElementById('chat-title').innerText = 'Nexus Chat';
-            document.getElementById('chat-input-area').classList.add('hidden');
-            document.getElementById('chat-messages').innerHTML = `
-                <div class="text-center py-10 opacity-50" id="empty-chat-state">
-                    <i class="fas fa-comments text-5xl mb-4"></i>
-                    <p class="font-bold text-lg" data-i18n="welcome">Bem-vindo ao Nexus!</p>
-                    <p class="text-sm" data-i18n="sendLink">Adicione um amigo pelo ID para conversar.</p>
-                </div>
-            `;
-            document.getElementById('btn-call-audio').classList.add('hidden');
-            document.getElementById('btn-call-video').classList.add('hidden');
-        },
+            closeCurrentChat() {
+                if (this.activeFriendId) history.back();
+                this.activeFriendId = null;
+                document.getElementById('chat-title').innerText = 'Nexus Chat';
+                document.getElementById('chat-input-area').classList.add('hidden');
+                this.renderMessages();
+                document.getElementById('btn-call-audio').classList.add('hidden');
+                document.getElementById('btn-call-video').classList.add('hidden');
+            },
 
             handleKeydown(e) {
                 const isMobile = window.innerWidth <= 768;
@@ -938,9 +939,9 @@
 
             adjustInputHeight() {
                 const input = document.getElementById('msg-input');
-                input.style.height = '48px';
+                input.style.height = 'auto';
                 const nextHeight = Math.min(input.scrollHeight, 160);
-                input.style.height = nextHeight + 'px';
+                input.style.height = (nextHeight || 48) + 'px';
                 input.style.overflowY = input.scrollHeight > 160 ? 'auto' : 'hidden';
             },
 
@@ -1144,16 +1145,20 @@
                 const container = document.getElementById('chat-messages');
                 const emptyState = document.getElementById('empty-chat-state');
                 container.innerHTML = '';
-                if (!this.activeFriendId) return;
+                
+                if (!this.activeFriendId) {
+                    if (emptyState) emptyState.style.display = 'flex';
+                    return;
+                }
                 
                 const history = this.chats[this.activeFriendId] || [];
-                if (emptyState) emptyState.style.display = history.length > 0 ? 'none' : 'block';
+                if (emptyState) emptyState.style.display = history.length > 0 ? 'none' : 'flex';
                 if (history.length === 0) return;
 
                 let lastSender = null;
                 const friend = this.friends[this.activeFriendId];
 
-                this.chats[this.activeFriendId].forEach((msg, idx) => {
+                history.forEach((msg, idx) => {
                     const isSameSender = msg.sender === lastSender;
                     lastSender = msg.sender;
                     const div = document.createElement('div');
@@ -1171,6 +1176,7 @@
 
                     const avatarSrc = msg.isMe ? this.config.avatar : friend.avatar;
                     const avatarHtml = avatarSrc ? `<img src="${avatarSrc}" class="w-full h-full object-cover">` : msg.sender[0];
+                    const dict = i18nDict[this.config.lang] || i18nDict.pt;
 
                     if (msg.isFile) {
                         const isImg = msg.fileData.fileType.startsWith('image/');
@@ -1193,7 +1199,7 @@
                                 ${avatarHtml}
                             </div>
                             <div class="flex-grow group relative">
-                                ${msg.wasOffline ? `<div class="offline-tag">Mensagem enviada enquanto você estava offline</div>` : ''}
+                                ${msg.wasOffline ? `<div class="offline-tag">${dict.offlineMsg || 'Offline'}</div>` : ''}
                                 <div class="flex items-center gap-2 mb-0.5">
                                     <span class="font-bold text-white text-sm hover:underline cursor-pointer">${msg.sender}</span>
                                     <span class="text-[11px] text-gray-500 font-medium">${msg.time}</span>
@@ -1269,6 +1275,7 @@
                         </div>
                         <div class="overflow-hidden">
                             <div class="text-sm font-bold truncate">${friend.name}</div>
+                            ${friend.thinking ? `<div class="text-[10px] text-indigo-400 italic truncate mb-0.5">${friend.thinking}</div>` : ''}
                             <div class="text-xs text-gray-400 truncate">${friend.lastMsg || '#' + id}</div>
                         </div>
                     </div>
@@ -1372,16 +1379,25 @@
                     const video = document.getElementById('remote-video');
                     if (video) video.srcObject = stream;
                 } else {
+                    const old = document.getElementById('nexus-remote-audio');
+                    if (old) old.remove();
                     const audio = document.createElement('audio');
+                    audio.id = 'nexus-remote-audio';
                     audio.autoplay = true;
                     audio.srcObject = stream;
+                    document.body.appendChild(audio);
                 }
             },
 
             stopRingtone() {
                 if (this.ringtone) {
-                    this.ringtone.stop();
-                    this.ringtone = null;
+                    try {
+                        this.ringtone.gain.exponentialRampToValueAtTime(0.001, this.ringtone.context.currentTime + 0.1);
+                        setTimeout(() => {
+                            if (this.ringtone) this.ringtone.stop();
+                            this.ringtone = null;
+                        }, 150);
+                    } catch(e) { this.ringtone = null; }
                 }
             },
 
@@ -1460,6 +1476,8 @@
                     this.localStream.getTracks().forEach(t => t.stop());
                     this.localStream = null;
                 }
+                const audio = document.getElementById('nexus-remote-audio');
+                if (audio) audio.remove();
                 
                 document.getElementById('video-grid').style.display = 'none';
                 document.getElementById('btn-mic').classList.remove('bg-red-500');
@@ -1509,9 +1527,16 @@
                         const gain = ctx.createGain();
                         osc.connect(gain); gain.connect(ctx.destination);
                         osc.frequency.setValueAtTime(440, ctx.currentTime);
-                        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                        gain.gain.setValueAtTime(0, ctx.currentTime);
+                        // Pulso de chamada
+                        const now = ctx.currentTime;
+                        for (let i = 0; i < 20; i++) {
+                            gain.gain.setValueAtTime(0.1, now + i * 2);
+                            gain.gain.setValueAtTime(0, now + i * 2 + 0.8);
+                        }
                         osc.start();
                         this.ringtone = osc;
+                        this.ringtone.gain = gain;
                         return;
                     }
                     const osc = ctx.createOscillator();
