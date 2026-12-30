@@ -121,6 +121,40 @@
             #trilho.no-chat { display: none; }
             #trilho:not(.no-chat) ~ * .sidebar, #trilho ~ .sidebar { padding-bottom: 64px; }
         }
+        /* Cada área abre como tela inteira, no mesmo azul do app */
+        #mail-modal, #people-modal, #settings-modal, .tela { background: radial-gradient(circle at 15% 10%, #2f2766, transparent 55%), #15162a !important; padding: 0 !important; align-items: stretch !important; justify-content: center !important; backdrop-filter: none; }
+        #mail-modal > div, #people-modal > div, #settings-modal > div, .tela > div { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; overflow-y: auto; padding: 64px max(16px, calc((100% - 860px) / 2)) 24px !important; position: relative; }
+        .tela .capa { margin: 0 0 -50px; border-radius: 14px; }
+        #mail-modal .xis, #people-modal .xis, #settings-modal .xis, .tela .sai { position: fixed; top: 12px; left: 12px; margin: 0; }
+        @media (min-width: 768px) {
+            #mail-modal, #people-modal, #settings-modal, .tela { left: 68px !important; }
+            #mail-modal .xis, #people-modal .xis, #settings-modal .xis, .tela .sai { left: 80px; }
+        }
+        #mail-modal .xis i::before, #people-modal .xis i::before, #settings-modal .xis i::before { content: "\f060"; }
+        .vidro { background: rgba(32,30,64,.92) !important; }
+        #chat-area, main, #chat-input-area { background: transparent !important; }
+        .sidebar button:has(.fa-cog), .sidebar button:has(.fa-gear), .sidebar .fa-cog, .sidebar .fa-gear { display: none !important; }
+        #chat-messages img.cursor-pointer, .midia { max-width: 220px !important; max-height: 220px; object-fit: cover; border-radius: 12px; }
+        .pedido { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 8px; border-radius: 14px; background: #ffffff0d; border: 1px solid #ffffff14; }
+        .pedido > img { width: 52px; height: 52px; cursor: pointer; }
+        .redondo { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+        /* Chamada: mesma tela para quem liga e para quem recebe */
+        #video-grid, #incoming-call-modal { background: radial-gradient(circle at 15% 10%, #2f2766, transparent 55%), #15162a !important; }
+        #video-grid .call-ui { padding-bottom: 100px; min-height: 0; }
+        #video-grid .remote-stream-container { flex: 1; min-height: 0; }
+        #incoming-call-modal > div { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; max-width: 1200px !important; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #incoming-call-modal .remote-stream-container { width: 100%; flex: 1; min-height: 0; margin-bottom: 20px; }
+        #incoming-call-modal .flex.gap-4 { justify-content: center; gap: 32px; }
+        .bola { width: 72px; height: 72px; border-radius: 50%; color: #fff; font-size: 24px; }
+        #btn-mini { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: #ffffff1f; color: #fff; z-index: 120; }
+        #video-grid.mini { top: 64px; right: 12px; left: auto; width: 240px; height: 220px; padding: 8px; border-radius: 16px; border: 1px solid #ffffff26; box-shadow: 0 10px 30px #000a; z-index: 130; }
+        #video-grid.mini .call-ui { padding-bottom: 48px; gap: 4px; }
+        #video-grid.mini .call-ui .text-2xl, #video-grid.mini #local-video-mini, #video-grid.mini #btn-cam-switch, #video-grid.mini #btn-vid-toggle, #video-grid.mini #btn-ask-video { display: none !important; }
+        #video-grid.mini .call-ui .mt-4 { margin: 0; font-size: 13px; }
+        #video-grid.mini .voice-avatar { width: 64px; height: 64px; }
+        #video-grid.mini .barra { position: absolute; bottom: 8px; gap: 10px; }
+        #video-grid.mini .barra button { width: 40px; height: 40px; font-size: 15px; }
+        #video-grid.mini #btn-mini { top: 6px; right: 6px; width: 30px; height: 30px; }
     </style>
 </head>
 <body class="flex">
@@ -232,7 +266,7 @@
                         <input type="file" id="file-input" class="hidden" onchange="app.stageFile(this)">
                     </label>
                 </div>
-                <textarea id="msg-input" maxlength="2119" placeholder="Conversar em #Nexus" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
+                <textarea id="msg-input" maxlength="2119" placeholder="Conversar em #WellD" data-i18n-placeholder="chatPlaceholder" class="message-input py-2.5 bg-transparent resize-none overflow-hidden" onkeydown="app.handleKeydown(event)" oninput="app.adjustInputHeight(); app.broadcastTyping()"></textarea>
                 <button onclick="app.send()" class="text-[#5865f2] hover:text-[#4752c4] font-bold">
                     <i class="fas fa-paper-plane text-lg"></i>
                 </button>
@@ -396,7 +430,7 @@
             pt: {
                 welcome: "Bem-vindo ao Nexus!",
                 sendLink: "Adicione um amigo pelo ID para conversar.",
-                chatPlaceholder: "Conversar em #Nexus",
+                chatPlaceholder: "Conversar em #WellD",
                 addFriend: "Add Amigo",
                 copyId: "Meu ID",
                 directMessages: "Mensagens Diretas",
@@ -438,7 +472,7 @@
             en: {
                 welcome: "Welcome to Nexus!",
                 sendLink: "Add a friend by ID to start chatting.",
-                chatPlaceholder: "Message #Nexus",
+                chatPlaceholder: "Message #WellD",
                 addFriend: "Add Friend",
                 copyId: "My ID",
                 directMessages: "Direct Messages",
@@ -480,7 +514,7 @@
             es: {
                 welcome: "¡Bienvenido a Nexus!",
                 sendLink: "Añade un amigo por ID para conversar.",
-                chatPlaceholder: "Enviar mensaje a #Nexus",
+                chatPlaceholder: "Enviar mensaje a #WellD",
                 addFriend: "Añadir Amigo",
                 copyId: "Mi ID",
                 directMessages: "Mensajes Directos",
@@ -508,7 +542,7 @@
             fr: {
                 welcome: "Bienvenue sur Nexus!",
                 sendLink: "Ajoutez un ami par ID pour discuter.",
-                chatPlaceholder: "Envoyer un message sur #Nexus",
+                chatPlaceholder: "Envoyer un message sur #WellD",
                 addFriend: "Ajouter Ami",
                 copyId: "Mon ID",
                 directMessages: "Messages Directs",
@@ -534,7 +568,7 @@
             de: {
                 welcome: "Willkommen bei Nexus!",
                 sendLink: "Füge einen Freund per ID hinzu, um zu chatten.",
-                chatPlaceholder: "Nachricht an #Nexus",
+                chatPlaceholder: "Nachricht an #WellD",
                 addFriend: "Freund zufügen",
                 copyId: "Meine ID",
                 directMessages: "Direktnachrichten",
@@ -560,7 +594,7 @@
             it: {
                 welcome: "Benvenuto su Nexus!",
                 sendLink: "Aggiungi un amico tramite ID per chattare.",
-                chatPlaceholder: "Messaggio in #Nexus",
+                chatPlaceholder: "Messaggio in #WellD",
                 addFriend: "Aggiungi Amico",
                 copyId: "Il mio ID",
                 directMessages: "Messaggi Diretti",
@@ -586,7 +620,7 @@
             ja: {
                 welcome: "Nexusへようこそ！",
                 sendLink: "IDで友達を追加してチャットを開始しましょう。",
-                chatPlaceholder: "#Nexus にメッセージを送信",
+                chatPlaceholder: "#WellD にメッセージを送信",
                 addFriend: "友達追加",
                 copyId: "マイID",
                 directMessages: "ダイレクトメッセージ",
@@ -2272,7 +2306,7 @@ Cor: {}|Color: {}|Color: {}|Couleur : {}|Farbe: {}|Colore: {}|色: {}`.split('\n
             if (no.nodeType === 3) {
                 if (no.nodeValue !== no.saida) no.pt = no.nodeValue;
                 // Mensagens das pessoas não podem ser trocadas pelo dicionário
-                if (no.parentElement?.closest('#chat-messages') && !/^(Chamada |Novas mensagens)/.test(no.pt.trim())) return;
+                if (no.parentElement?.closest('#chat-messages') && !/^(Chamada |Novas mensagens|editado$)/.test(no.pt.trim())) return;
                 no.saida = traduzirUI(no.pt);
                 if (no.nodeValue !== no.saida) no.nodeValue = no.saida;
             } else if (no.nodeType === 1 && !['SCRIPT','STYLE'].includes(no.tagName)) {
@@ -2527,7 +2561,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                 try {
                     const j = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${l}&dt=t&q=${encodeURIComponent(pt.replace('{}', '99'))}`)).json();
                     let item = TEXTOS.find(x => x.t[0] === pt);
-                    if (!item) TEXTOS.push(item = { re: new RegExp('^' + pt.replace(/[().]/g, '\\$&').replace('{}', '(.*)') + '$'), t: [pt] });
+                    if (!item) TEXTOS.push(item = { re: new RegExp('^' + pt.replace(/[().?]/g, '\\$&').replace('{}', '(.*)') + '$'), t: [pt] });
                     item.t[col] = j[0].map(p => p[0]).join('').replace('99', '{}');
                 } catch (e) { console.error(e); }
             }));
@@ -2736,6 +2770,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                     ${itens.filter(([k]) => !/Probability|seed|background/.test(k)).map(([k, v]) => linha(abas.find(a => a[0] === k)?.[1] || nomesCor[k] || k, /^[0-9a-f]{6}$/i.test(v) ? `<span style="display:inline-block;width:28px;height:14px;background:#${v}"></span>` : esc(v))).join('')}
                     <button class="w-full bg-[#5865f2] p-2.5 rounded font-bold">Fechar</button></div>`;
                 tela.querySelector('button').onclick = () => tela.remove();
+                tela.querySelector('button').classList.add('sai', 'xis'); tela.querySelector('button').innerHTML = '<i class="fas fa-arrow-left"></i>'; tela.querySelector('button').title = 'Fechar';
                 const escolha = tela.querySelector('select');
                 if (escolha) escolha.onchange = () => { localStorage.setItem('nexus_titulo', escolha.value); this.publish(); };
                 document.body.appendChild(tela);
@@ -2860,7 +2895,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
             },
             fixadas() {
                 const p = (this.chats[this.activeFriendId] || []).filter(m => m.pin);
-                janela('<h3 class="font-bold">Mensagens fixadas</h3>' + p.map(m => `<div class="p-2 rounded bg-white/5 text-sm"><b>${esc(m.sender)}</b><br>${esc(m.text || m.fileData?.name)}</div>`).join(''));
+                janela('<button title="Fechar" class="sai xis" onclick="this.closest(\'.tela\').remove()"><i class="fas fa-arrow-left"></i></button><h3 class="font-bold">Mensagens fixadas</h3>' + p.map(m => `<div class="p-2 rounded bg-white/5 text-sm"><b>${esc(m.sender)}</b><br>${esc(m.text || m.fileData?.name)}</div>`).join(''));
             },
 
             renderContactList() {
@@ -2984,7 +3019,7 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
             renderContactList() { v8.renderContactList.call(this); this.filtrarConversas(); },
             renderMessages() { v8.renderMessages.call(this); trilho.classList.toggle('no-chat', !!this.activeFriendId); el('acoes-topo').style.display = this.activeFriendId ? '' : 'none'; },
             telaAmigos() {
-                const t = janela(`<div class="flex items-center gap-2"><h3 class="flex-1 text-lg font-bold">Amigos</h3>${icone('user-plus', 'Adicionar amigo', 'novo')}${icone('xmark', 'Fechar', 'sai')}</div>
+                const t = janela(`<div class="flex items-center gap-2"><h3 class="flex-1 text-lg font-bold">Amigos</h3>${icone('user-plus', 'Adicionar amigo', 'novo')}${icone('arrow-left', 'Fechar', 'sai xis')}</div>
                     <input placeholder="Buscar amigo" class="w-full p-2 rounded-lg bg-black/40"><div class="lista space-y-1"></div>`);
                 const lista = t.querySelector('.lista');
                 Object.entries(this.friends).forEach(([id, f]) => {
@@ -3021,6 +3056,107 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
         ['Avatar', 'Minha conta', 'Idioma', 'Sair'].forEach((r, i) => nav.children[i].insertAdjacentHTML('beforeend', `<span>${r}</span>`));
         nav.id = 'menu-cfg';
         el('l-caixa-nome').previousElementSibling.insertAdjacentHTML('beforebegin', '<h2 class="text-2xl font-bold">Boas-vindas de volta!</h2>');
+
+        // ===== Telas inteiras, pedidos, itens do perfil, mídia em card e respostas =====
+        NOVOS.push('Nível {}','{} agora é seu amigo!','{}: Pedido recusado.','quer ser seu amigo','Aceitar','Recusar');
+        const v9 = {}; ['finalizeSend','renderMessages','renderPendingRequests','perfil','telaAmigos','fixadas','openMail','openAddFriendModal','toggleSettings'].forEach(k => v9[k] = app[k]);
+        // Ponto do desenho (x, y) e zoom para mostrar só cada item
+        const RECORTE = { top: [.5,.22,1.7], eyebrows: [.5,.33,3.6], eyes: [.5,.39,3.6], accessories: [.5,.39,2.8], mouth: [.5,.52,4], facialHair: [.5,.56,2.8], clothing: [.5,.88,1.9] };
+        const fecharTelas = () => {
+            document.querySelectorAll('.tela').forEach(t => t.remove());
+            ['mail-modal','people-modal'].forEach(i => el(i).style.display = 'none');
+            if (getComputedStyle(el('settings-modal')).display !== 'none') app.closeSettingsModal();
+        };
+        const comoTela = () => { const t = document.body.lastElementChild; t.classList.add('tela'); t.classList.remove('fora'); };
+
+        Object.assign(app, {
+            telaAmigos() { fecharTelas(); v9.telaAmigos.call(this); comoTela(); },
+            fixadas() { fecharTelas(); v9.fixadas.call(this); comoTela(); },
+            openMail() { fecharTelas(); v9.openMail.call(this); },
+            openAddFriendModal(q) { fecharTelas(); v9.openAddFriendModal.call(this, q); },
+            toggleSettings() { fecharTelas(); v9.toggleSettings.call(this); },
+            perfil(id) {
+                if (!this.users[id]) return;
+                fecharTelas(); v9.perfil.call(this, id); comoTela();
+                const t = document.body.lastElementChild;
+                t.querySelectorAll('figure img').forEach(img => {
+                    const url = new URL(img.src), legenda = img.parentElement.textContent.trim();
+                    const k = Object.keys(RECORTE).find(k => { const a = abas.find(a => a[0] === k); return a && (a[1] === legenda || traduzirUI(a[1]) === legenda); });
+                    if (!k) return;
+                    const [x, y, z] = RECORTE[k], caixa = document.createElement('div');
+                    caixa.style.cssText = 'position:relative;width:100%;aspect-ratio:1;overflow:hidden';
+                    img.before(caixa); caixa.appendChild(img);
+                    img.style.cssText = `position:absolute;max-width:none;width:${z * 100}%;left:${50 - x * z * 100}%;top:${50 - y * z * 100}%`;
+                });
+            },
+            finalizeSend(id, msg) {
+                const r = this.resposta;
+                if (r) r.mid = (this.chats[id] || []).find(x => x.sender === r.n && (x.text || x.fileData?.name || '').slice(0, 80) === r.t)?.mid;
+                v9.finalizeSend.call(this, id, msg);
+            },
+            renderMessages() {
+                const hist = this.chats[this.activeFriendId] || [];
+                // A citação usa o texto que ESTE aparelho tem da mensagem, no idioma de quem lê
+                hist.forEach(m => {
+                    const alvo = m.reply?.mid && hist.find(x => x.mid === m.reply.mid);
+                    if (alvo) m.reply = { mid: alvo.mid, n: alvo.sender, t: (alvo.text || alvo.fileData?.name || '').slice(0, 80) };
+                });
+                v9.renderMessages.call(this);
+                hist.filter(m => String(m.fileData?.fileType).startsWith('video/')).forEach(m => {
+                    const dados = m.inteiro || m.fileData.content;
+                    const link = [...el('chat-messages').querySelectorAll('a[download]')].find(a => a.getAttribute('download') === m.fileData.name && !a.dataset.feito);
+                    if (!link || !dados?.startsWith('data:')) return;
+                    link.dataset.feito = 1;
+                    const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.src = dados; v.className = 'midia';
+                    (link.closest('.rounded-lg, .rounded') || link).replaceWith(v);
+                });
+            },
+            renderPendingRequests() {
+                v9.renderPendingRequests.call(this);
+                [...(el('pending-list')?.children || [])].forEach((item, i) => {
+                    const req = this.pendingRequests[i]; if (!req) return;
+                    const u = this.users[req.id] || this.perfis[req.id] || {};
+                    const ok = item.querySelector('[data-a="ok"]'), nao = item.querySelector('[data-a="no"]'), bloq = [...item.querySelectorAll('button')].find(b => b !== ok && b !== nao);
+                    if (!ok || !nao) return;
+                    item.className = 'pedido';
+                    item.innerHTML = `<img src="${avatarSeguro(u.avatar)}"><div class="flex-1 min-w-0"><div class="font-bold truncate">${bandeira(u.lang)}${esc(req.name)}</div><div class="text-xs text-gray-400"><span>quer ser seu amigo</span> · #${codigo(req.id)}</div></div>`;
+                    [[ok,'check','Aceitar','#23a55a'], [nao,'xmark','Recusar','#ffffff1a'], [bloq,'ban','Bloquear','#f23f4333']].forEach(([b, icon, nome, cor]) => {
+                        if (!b) return;
+                        b.className = 'redondo'; b.title = nome; b.style.background = cor; b.innerHTML = `<i class="fas fa-${icon}"></i>`; item.appendChild(b);
+                    });
+                    item.querySelector('img').onclick = () => this.perfil(req.id);
+                });
+            }
+        });
+        document.querySelectorAll('#trilho .ic')[0].addEventListener('click', fecharTelas);
+
+        // ===== Ligação recebida em tela cheia e chamada minimizada =====
+        NOVOS.push('Minimizar','Voltar para a chamada');
+        const grade = el('video-grid'), recebendo = el('incoming-call-modal');
+        grade.lastElementChild.classList.add('barra');
+        const diminuir = document.createElement('button');
+        diminuir.id = 'btn-mini'; diminuir.type = 'button';
+        const marcarMini = mini => {
+            grade.classList.toggle('mini', mini);
+            diminuir.title = mini ? 'Voltar para a chamada' : 'Minimizar';
+            diminuir.innerHTML = `<i class="fas fa-${mini ? 'up-right-and-down-left-from-center' : 'down-left-and-up-right-to-center'}"></i>`;
+        };
+        diminuir.onclick = e => { e.stopPropagation(); marcarMini(!grade.classList.contains('mini')); };
+        grade.appendChild(diminuir); marcarMini(false);
+        const encerrar = app.endCall;
+        app.endCall = function (warn, keep) { encerrar.call(this, warn, keep); if (grade.style.display === 'none' && !this.upgrading && !keep) marcarMini(false); };
+
+        recebendo.querySelector('.animate-bounce').outerHTML = '<div class="remote-stream-container"><div class="voice-avatar" id="incoming-avatar"></div></div>';
+        new MutationObserver(() => {
+            if (recebendo.style.display !== 'flex' || !app.incomingCall) return;
+            const f = app.friends[app.incomingCall.peer.replace('NEXUS-', '')];
+            el('incoming-avatar').innerHTML = avatarSeguro(f?.avatar) ? `<img src="${avatarSeguro(f.avatar)}">` : esc(String(f?.name || '?')[0]);
+        }).observe(recebendo, { attributes: true, attributeFilter: ['style'] });
+        recebendo.querySelectorAll('button').forEach((b, i) => {
+            b.className = 'bola ' + (i ? 'bg-green-600' : 'bg-red-600');
+            b.title = i ? 'Aceitar' : 'Recusar';
+            b.innerHTML = `<i class="fas fa-${i ? 'phone' : 'phone-slash'}"></i>`;
+        });
 
         window.onload = () => app.init();
     </script>
