@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Nexus Chat</title>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+
+    <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -75,7 +81,7 @@
                     <option value="ja">日本語</option>
                 </select>
             </div>
-            <button onclick="app.start()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-3 rounded font-bold transition" data-i18n="enter">ENTRAR</button>
+            <button onclick="app.start()" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white p-3 rounded font-bold transition" >Entrar com Google</button>
         </div>
     </div>
 
@@ -97,13 +103,7 @@
                 </button>
             </div>
 
-            <div id="pending-requests-section" class="mb-4 hidden">
-                <div class="text-xs font-bold text-amber-400 mb-2 uppercase flex items-center gap-2">
-                    <i class="fas fa-clock"></i> <span data-i18n="pendingReqs">Pedidos Pendentes</span>
-                </div>
-                <div id="pending-list" class="space-y-1"></div>
-            </div>
-
+            <button onclick="app.openMail()" class="w-full bg-[#35373c] rounded py-2.5 mb-4 text-sm font-bold"><i class="fas fa-envelope"></i> Correio <span id="mail-badge" class="text-red-400"></span></button>
             <div class="text-xs font-bold text-gray-400 mb-2 uppercase" data-i18n="directMessages">Mensagens Diretas</div>
             <div id="contact-list" class="space-y-1"></div>
         </div>
@@ -125,7 +125,7 @@
     <main class="chat-area">
         <header class="h-12 flex items-center px-4 justify-between border-b border-[#1e1f22] bg-[#313338] shadow-sm">
             <div class="flex items-center gap-3">
-                <button onclick="app.toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-bars"></i></button>
+                <button onclick="app.toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-bars"></i> <span id="menu-badge" class="text-red-400 text-xs font-bold"></span></button>
                 <i class="fas fa-at text-gray-400"></i>
                 <span class="font-bold flex items-center gap-2" id="chat-title">Nexus Chat</span>
             </div>
@@ -176,7 +176,31 @@
             <button onclick="app.toggleMic()" id="btn-mic" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl"><i class="fas fa-microphone"></i></button>
             <button onclick="app.toggleCamera()" id="btn-vid-toggle" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl hidden"><i class="fas fa-video"></i></button>
             <button onclick="app.switchCamera()" id="btn-cam-switch" class="bg-[#313338] hover:bg-[#404249] w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl hidden"><i class="fas fa-camera-rotate"></i></button>
+            <button onclick="app.askVideo()" id="btn-ask-video" title="Mudar para vídeo" class="bg-[#313338] w-14 h-14 rounded-full text-white text-xl hidden"><i class="fas fa-video"></i></button>
             <button onclick="app.endCall()" class="bg-red-600 hover:bg-red-700 w-14 h-14 rounded-full text-white text-xl flex items-center justify-center transition shadow-xl"><i class="fas fa-phone-slash"></i></button>
+        </div>
+    </div>
+
+    <div id="mail-modal" class="fixed inset-0 bg-black/70 z-[110] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-5 rounded-lg w-full max-w-md max-h-[85vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-3">Correio</h3>
+            <div id="pending-requests-section" class="mb-4 hidden">
+                <div class="text-xs font-bold text-amber-400 mb-2 uppercase flex items-center gap-2">
+                    <i class="fas fa-clock"></i> <span data-i18n="pendingReqs">Pedidos Pendentes</span>
+                </div>
+                <div id="pending-list" class="space-y-1"></div>
+            </div>
+
+            <div id="mail-list" class="space-y-2 mb-3"></div>
+            <button onclick="this.closest('#mail-modal').style.display='none'" class="w-full bg-[#5865f2] p-2.5 rounded font-bold">Fechar</button>
+        </div>
+    </div>
+
+    <div id="people-modal" class="fixed inset-0 bg-black/70 z-[110] hidden items-center justify-center p-4">
+        <div class="bg-[#2b2d31] p-5 rounded-lg w-full max-w-md max-h-[85vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-3">Pessoas no app</h3>
+            <div id="people-list" class="space-y-2 mb-3"></div>
+            <button onclick="this.closest('#people-modal').style.display='none'" class="w-full bg-[#5865f2] p-2.5 rounded font-bold">Fechar</button>
         </div>
     </div>
 
@@ -1708,6 +1732,267 @@ sendFriendRequest() {
                 });
             }
         };
+
+        // ===== Correio, tradução, notificações, chamadas e avatar =====
+        const base = {}; ['init','handleData','openChat','renderMessages','renderPendingRequests','notify','receiveMessage','sendFriendRequest','send','startCall','answerCall','endCall','updateRemoteStream','renderAvatarGrids','updateTitle'].forEach(k => base[k] = app[k]);
+        const el = id => document.getElementById(id);
+        const av = { top:['Cabelo',['shortFlat','bob','curly','bigHair','straight01','dreads01','hat']], hairColor:['Cor do cabelo',['2c1b18','724133','b58143','d6b370','c93305']], eyes:['Olhos',['default','happy','wink','surprised','squint']], skinColor:['Pele',['ffdbb4','edb98a','d08b5b','ae5d29','614335']], accessories:['Acessório',['nenhum','prescription02','round','sunglasses','wayfarers']], clothing:['Roupa',['hoodie','shirtCrewNeck','blazerAndShirt','overall']], clothesColor:['Cor da roupa',['262e33','5199e4','ff5c5c','ffffff']] };
+
+        Object.assign(app, {
+            mail: JSON.parse(localStorage.getItem('nexus_mail') || '[]'),
+            init() {
+                if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+                // Celular só libera o pedido de permissão depois de um toque
+                document.addEventListener('click', () => { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); });
+                document.addEventListener('visibilitychange', () => { const id = this.activeFriendId; if (!document.hidden && id && this.friends[id]?.unread) this.openChat(id); });
+                base.init.call(this); this.badge();
+            },
+            badge() {
+                const n = this.pendingRequests.length + this.mail.filter(m => !m.read).length;
+                el('mail-badge').textContent = n || '';
+                const msgs = Object.values(this.friends).reduce((a, f) => a + (f.unread || 0), 0);
+                el('menu-badge').textContent = (n + msgs) || '';
+            },
+            updateTitle() { base.updateTitle.call(this); this.badge(); },
+            addMail(text) { this.mail.unshift({ text, time: new Date().toLocaleString(), read: false }); this.mail = this.mail.slice(0, 50); this.save('nexus_mail', this.mail); this.badge(); this.system('Nexus', text); },
+            openMail() {
+                el('mail-modal').style.display = 'flex';
+                el('mail-list').innerHTML = this.mail.map(m => `<div class="bg-[#232428] p-2 rounded text-sm">${esc(m.text)}<div class="text-[10px] text-gray-500">${esc(m.time)}</div></div>`).join('');
+                this.mail.forEach(m => m.read = true); this.save('nexus_mail', this.mail); this.badge();
+            },
+            renderPendingRequests() { base.renderPendingRequests.call(this); this.badge(); },
+            system(title, body) {
+                if (!window.Notification || Notification.permission !== 'granted' || !document.hidden) return;
+                const fallback = () => { try { new Notification(title, { body }); } catch (e) {} };
+                if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(title, { body }) : fallback()); else fallback();
+            },
+            notify(user, msg) { this.updateTitle(); this.playSound(); this.showToast(`${user}: ${msg}`); navigator.vibrate?.(200); this.system(user, msg); },
+            receiveMessage(id, name, text, off) {
+                base.receiveMessage.call(this, id, name, text, off);
+                if (this.activeFriendId === id && document.hidden) { this.friends[id].unread = (this.friends[id].unread || 0) + 1; this.saveFriends(); this.notify(name, text); }
+            },
+            async translateText(text, target) {
+                if (!text || /^https?:\S+$/.test(text)) return text;
+                try {
+                    const r = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`)).json();
+                    return r[2] === target ? text : r[0].map(p => p[0]).join('');
+                } catch (e) { return text; }
+            },
+            async handleData(id, data) {
+                if (data.type === 'friend_request') {
+                    if (!this.pendingRequests.find(r => r.id === id)) { this.pendingRequests.push({ id, name: String(data.name || id) }); this.save('nexus_pending_reqs', this.pendingRequests); this.renderPendingRequests(); this.system(String(data.name || id), this.t('friendReqMsg')); }
+                    return;
+                }
+                if (data.type === 'friend_response') {
+                    if (!this.sentReqs.includes(id)) return;
+                    this.sentReqs = this.sentReqs.filter(i => i !== id); this.save('nexus_sent_reqs', this.sentReqs);
+                    const name = String(data.name || this.perfis[id]?.name || id);
+                    if (!data.accepted) return this.addMail(`${name}: ${this.t('reqDeclined')}`);
+                    this.friends[id] = { name, lastMsg: this.t('friendsNow'), unread: 0 }; this.applyProfile(id); this.saveFriends(); this.renderContactList();
+                    return this.addMail(`${name} ${this.t('friendAdded')}`);
+                }
+                const f = this.friends[id];
+                if (!f) { if (data.type === 'text' || data.type === 'file') this.sendTo(id, { type: 'not_friend' }); return; }
+                if (data.type === 'not_friend') { f.removed = true; this.saveFriends(); return this.showAlert(`Você não está mais na lista de amigos de ${f.name}. Envie um novo pedido de amizade.`); }
+                if (data.type === 'video_ask') return this.showAlert(`${f.name} quer mudar para chamada de vídeo. Aceitar?`, 'Vídeo', true, ok => {
+                    if (!ok) return this.sendTo(id, { type: 'video_no' });
+                    this.expectUpgrade = id; this.endCall(false, true); this.sendTo(id, { type: 'video_ok' });
+                });
+                if (data.type === 'video_no') { this.upgrading = false; return this.showAlert('Pedido de vídeo recusado.'); }
+                if (data.type === 'video_ok') { this.endCall(false, true); this.openChat(id); return this.startCall('video', true); }
+                if (data.type === 'call_ended' && this.incomingCall?.peer === 'NEXUS-' + id) this.callLog(id, 'audio', 'Chamada perdida');
+                return base.handleData.call(this, id, data);
+            },
+            sendFriendRequest() {
+                const id = el('friend-id-input').value.trim().replace(/^#/, '').toUpperCase();
+                if (this.friends[id]?.removed) { delete this.friends[id]; this.saveFriends(); }
+                base.sendFriendRequest.call(this);
+            },
+            send() {
+                if (this.friends[this.activeFriendId]?.removed) return this.showAlert('Vocês não são mais amigos. Envie um novo pedido de amizade.');
+                return base.send.call(this);
+            },
+            openChat(id) {
+                const n = this.friends[id]?.unread || 0;
+                if (n) {
+                    this.newMark = { id, index: (this.chats[id] || []).length - n };
+                    clearTimeout(this.markTimer); this.markTimer = setTimeout(() => { this.newMark = null; this.renderMessages(); }, 8000);
+                }
+                base.openChat.call(this, id);
+            },
+            renderMessages() {
+                base.renderMessages.call(this);
+                if (this.newMark?.id !== this.activeFriendId) return;
+                const box = el('chat-messages'), line = document.createElement('div');
+                line.className = 'text-center text-xs font-bold text-red-400 border-b border-red-400';
+                line.textContent = 'Novas mensagens';
+                box.insertBefore(line, box.children[this.newMark.index] || null);
+            },
+            callLog(id, type, text) { this.addMessageToStore(id, { isCallLog: true, callType: type, text: `${text} • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` }); if (this.activeFriendId === id) this.renderMessages(); },
+            async startCall(type, upgrade) {
+                if (this.currentCall || this.localStream || this.incomingCall || !this.activeFriendId) return;
+                this.callInfo = { id: this.activeFriendId, type }; this.upgrading = false;
+                const peer = this.peer, original = peer.call;
+                if (upgrade) peer.call = (to, s, o) => { peer.call = original; return original.call(peer, to, s, { metadata: { ...o.metadata, upgrade: true } }); };
+                await base.startCall.call(this, type);
+                el('btn-ask-video').classList.toggle('hidden', type !== 'audio');
+            },
+            async answerCall() {
+                const c = this.incomingCall; if (!c) return;
+                const type = c.metadata?.type === 'video' ? 'video' : 'audio';
+                this.callInfo = { id: c.peer.replace('NEXUS-', ''), type };
+                await base.answerCall.call(this);
+                el('btn-ask-video').classList.toggle('hidden', type !== 'audio');
+            },
+            askVideo() { if (!this.currentCall || !this.callStart) return; this.upgrading = true; this.sendTo(this.callInfo.id, { type: 'video_ask' }); this.showToast('Pedido de vídeo enviado'); },
+            updateRemoteStream(stream, type) {
+                base.updateRemoteStream.call(this, stream, type);
+                this.callStart = this.callStart || Date.now(); clearInterval(this.clock);
+                const tick = () => { const s = Math.floor((Date.now() - this.callStart) / 1000); this.duration = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (el('call-status')) el('call-status').textContent = this.duration; };
+                tick(); this.clock = setInterval(tick, 1000);
+            },
+            endCall(warn = true, keep = this.upgrading) {
+                base.endCall.call(this, warn);
+                if (keep) return;
+                clearInterval(this.clock);
+                const c = this.callInfo;
+                if (c) this.callLog(c.id, c.type, `Chamada de ${c.type === 'video' ? 'vídeo' : 'voz'} ${this.callStart ? this.duration : 'não atendida'}`);
+                this.callInfo = this.callStart = null; this.upgrading = false;
+            },
+            renderAvatarGrids() {
+                base.renderAvatarGrids.call(this);
+                ['setup-avatar-grid', 'settings-avatar-grid'].forEach(gid => {
+                    const box = document.createElement('div'), url = new URL(this.config.avatar.includes('/avataaars/') ? this.config.avatar : 'https://api.dicebear.com/7.x/avataaars/svg?seed=nexus&accessoriesProbability=0&facialHairProbability=0');
+                    box.className = 'col-span-4 grid grid-cols-2 gap-2 text-left text-xs';
+                    box.innerHTML = `<img src="${esc(url.href)}" class="col-span-2 w-20 h-20 mx-auto">` + Object.entries(av).map(([k, [label, values]]) => `<label>${label}<select data-k="${k}" class="w-full bg-[#1e1f22] p-2 rounded">${values.map((v, i) => `<option value="${v}" ${url.searchParams.get(k) === v ? 'selected' : ''}>${/^[0-9a-f]{6}$/.test(v) || k !== 'accessories' || i ? label + ' ' + (i + 1) : 'Nenhum'}</option>`).join('')}</select></label>`).join('');
+                    box.querySelectorAll('select').forEach(s => s.onchange = () => {
+                        const k = s.dataset.k;
+                        if (k === 'accessories') url.searchParams.set('accessoriesProbability', s.value === 'nenhum' ? 0 : 100);
+                        if (s.value !== 'nenhum') url.searchParams.set(k, s.value);
+                        this.config.avatar = url.href; this.renderAvatarGrids();
+                    });
+                    el(gid).appendChild(box);
+                });
+            }
+        });
+
+        // ===== Firebase: login Google, mensagens offline, pessoas e push =====
+        const VAPID_KEY = 'BI8NBDJQF3zP-P6TZgLCdEb8JSx8JTgQORf5kTuTYfuiDTWCUM3YZ81ozAF2vOy8la_WTN6vQv3KHuU3cJWMQP4';
+        const WORKER_URL = 'https://nexus-push.rikelvealvesb.workers.dev/';
+        firebase.initializeApp({ apiKey: 'AIzaSyBG0-nfXP00b6E5Jq3rtiKXi3-K9xS1yEM', authDomain: 'subjectrobot-49600.firebaseapp.com', projectId: 'subjectrobot-49600', messagingSenderId: '731604558049', appId: '1:731604558049:web:a94d6dd8954b069d4017a0' });
+        const db = firebase.firestore(); db.settings({ ignoreUndefinedProperties: true, merge: true });
+        const userDoc = id => db.collection('users').doc(id);
+        const old = {}; ['start','saveFriends','handleData','closeSettingsModal','system','startCall'].forEach(k => old[k] = app[k]);
+
+        Object.assign(app, {
+            users: {}, user: null,
+            async start() {
+                if (this.user) return;
+                localStorage.setItem('nexus_avatar', this.config.avatar);
+                localStorage.setItem('nexus_lang', document.getElementById('user-lang').value);
+                try { await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+                catch (e) { this.showAlert('Erro no login: ' + e.message); }
+            },
+            async logged(user) {
+                if (!user || this.user) return;
+                // Dados de outra conta (ou do sistema antigo de ID) não servem para esta
+                if (localStorage.getItem('nexus_id') !== user.uid) {
+                    ['friends','chats','pending_reqs','outbox','sent_reqs','mail','name'].forEach(k => localStorage.removeItem('nexus_' + k));
+                    localStorage.setItem('nexus_id', user.uid);
+                    return location.reload();
+                }
+                this.user = user;
+                this.config.name = document.getElementById('user-name').value.trim() || user.displayName || 'Usuário';
+                localStorage.setItem('nexus_name', this.config.name);
+                const state = await userDoc(user.uid).collection('private').doc('state').get();
+                if (state.exists) this.friends = JSON.parse(state.data().friends);
+                await old.start.call(this, true);
+                this.publish();
+                db.collection('users').onSnapshot(s => {
+                    s.forEach(d => {
+                        const u = d.data(); this.users[d.id] = u; this.perfis[d.id] = u;
+                        if (this.friends[d.id]) { this.friends[d.id].name = u.name; this.applyProfile(d.id); }
+                    });
+                    this.renderContactList();
+                });
+                let queue = Promise.resolve();
+                userDoc(user.uid).collection('inbox').orderBy('at').onSnapshot(s => s.docChanges().forEach(ch => {
+                    if (ch.type !== 'added') return;
+                    const m = ch.doc.data();
+                    queue = queue.then(() => this.handleData(m.from, m.data)).then(() => ch.doc.ref.delete()).catch(e => console.error(e));
+                }));
+                this.enablePush();
+            },
+            publish() { userDoc(this.user.uid).set({ name: this.config.name, avatar: this.config.avatar, status: this.config.thinking, lang: this.config.lang }); },
+            closeSettingsModal() { old.closeSettingsModal.call(this); this.publish(); },
+            saveFriends() {
+                old.saveFriends.call(this);
+                if (this.user) userDoc(this.user.uid).collection('private').doc('state').set({ friends: JSON.stringify(this.friends) });
+            },
+
+            // As mensagens ficam guardadas no banco até a outra pessoa abrir o app
+            async push(to, data) {
+                try {
+                    const ref = userDoc(to).collection('inbox').doc();
+                    await ref.set({ from: this.user.uid, data, at: Date.now() });
+                    if (['text','file','friend_request','calling'].includes(data.type) && WORKER_URL.startsWith('https'))
+                        await fetch(WORKER_URL, { method: 'POST', headers: { Authorization: await this.user.getIdToken() }, body: JSON.stringify({ to, id: ref.id }) });
+                } catch (e) { console.error(e); }
+            },
+            connectTo(id, callback) { if (callback) callback({ send: d => this.push(id, d) }); },
+            sendOrQueue(id, data) {
+                if (data.type === 'file' && JSON.stringify(data).length > 900000) return this.showAlert('Arquivo grande demais (máximo de uns 600 KB). Ele não foi enviado.');
+                this.push(id, data);
+            },
+            broadcastTyping() {
+                if (!this.activeFriendId || Date.now() - (this.lastTyping || 0) < 4000) return;
+                this.lastTyping = Date.now(); this.push(this.activeFriendId, { type: 'typing', isTyping: true });
+            },
+            async handleData(from, data) {
+                if (data.type === 'calling') return;
+                if (data.type === 'typing') { clearTimeout(this.typingOff); this.typingOff = setTimeout(() => this.showRemoteTyping(from, false), 5000); }
+                return old.handleData.call(this, from, data);
+            },
+            async startCall(type, upgrade) {
+                if (!upgrade && this.activeFriendId && !this.currentCall) this.push(this.activeFriendId, { type: 'calling' });
+                return old.startCall.call(this, type, upgrade);
+            },
+
+            openAddFriendModal() {
+                const list = document.getElementById('people-list'); list.innerHTML = '';
+                Object.entries(this.users).filter(([id]) => id !== this.user.uid).forEach(([id, u]) => {
+                    const row = document.createElement('div'), friend = this.friends[id] && !this.friends[id].removed;
+                    row.className = 'flex items-center gap-3 bg-[#232428] p-2 rounded';
+                    row.innerHTML = `<img src="${avatarSeguro(u.avatar)}" class="w-9 h-9 rounded-full"><span class="flex-1 truncate">${esc(u.name)}</span><button class="bg-[#5865f2] text-xs px-3 py-1 rounded">${friend ? 'Amigo' : this.sentReqs.includes(id) ? 'Enviado' : 'Adicionar'}</button>`;
+                    row.querySelector('button').onclick = () => {
+                        if (friend) return;
+                        delete this.friends[id];
+                        if (!this.sentReqs.includes(id)) this.sentReqs.push(id);
+                        this.save('nexus_sent_reqs', this.sentReqs);
+                        this.push(id, { type: 'friend_request', name: this.config.name });
+                        this.openAddFriendModal();
+                    };
+                    list.appendChild(row);
+                });
+                document.getElementById('people-modal').style.display = 'flex';
+            },
+
+            async enablePush() {
+                if (!this.user || !VAPID_KEY.startsWith('B') || window.Notification?.permission !== 'granted') return;
+                try {
+                    const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+                    const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration });
+                    await userDoc(this.user.uid).collection('private').doc('push').set({ tokens: firebase.firestore.FieldValue.arrayUnion(token) }, { merge: true });
+                    this.pushOn = WORKER_URL.startsWith('https');
+                } catch (e) { console.error('Push:', e); }
+            },
+            system(title, body) { if (!this.pushOn) old.system.call(this, title, body); }
+        });
+        firebase.auth().onAuthStateChanged(u => app.logged(u));
+        document.addEventListener('click', async () => {
+            if (window.Notification?.permission === 'default') await Notification.requestPermission();
+            if (!app.pushOn) app.enablePush();
+        });
 
         window.onload = () => app.init();
     </script>
