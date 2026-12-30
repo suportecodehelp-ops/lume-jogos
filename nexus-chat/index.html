@@ -665,6 +665,10 @@
             initPeer() {
                 this.peer = new Peer('NEXUS-' + this.config.id);
 
+                this.peer.on('disconnected', () => {
+                    this.peer.reconnect();
+                });
+
                 this.peer.on('open', (id) => {
                     console.log('ID Nexus ativo:', id);
                 });
@@ -810,6 +814,7 @@
                 const friendId = document.getElementById('friend-id-input').value.trim().toUpperCase();
                 if (!friendId) return;
                 const dict = i18nDict[this.config.lang] || i18nDict.pt;
+                if (this.friends[friendId]) return this.showAlert(dict.friendAdded || "Já é seu amigo!");
                 if (friendId === this.config.id) return this.showAlert(dict.ownIdError || "Você não pode adicionar seu próprio ID.");
                 this.connectTo(friendId, (conn) => {
                     conn.send({
@@ -894,6 +899,7 @@
             document.getElementById('btn-call-audio').classList.remove('hidden');
             document.getElementById('btn-call-video').classList.remove('hidden');
 
+            document.getElementById('typing-indicator').innerText = '';
             this.renderMessages();
             this.connectTo(friendId);
             setTimeout(() => {
@@ -1011,6 +1017,7 @@
                 this.friends[friendId].lastMsg = msgObj.isFile ? `[Arquivo] ${msgObj.fileData.name}` : msgObj.text;
                 this.saveFriends();
                 this.renderContactList();
+                document.getElementById('empty-chat-state')?.style.setProperty('display', 'none');
                 this.renderMessages();
 
                 const payload = {
@@ -1116,7 +1123,7 @@
 
                 if (this.activeFriendId !== friendId) {
                     this.friends[friendId].unread = (this.friends[friendId].unread || 0) + 1;
-                    this.notify(senderName, fileData.name);
+                    this.notify(senderName, data.fileData.name);
                 }
 
                 this.saveFriends();
@@ -1135,8 +1142,13 @@
 
             renderMessages() {
                 const container = document.getElementById('chat-messages');
+                const emptyState = document.getElementById('empty-chat-state');
                 container.innerHTML = '';
-                if (!this.activeFriendId || !this.chats[this.activeFriendId]) return;
+                if (!this.activeFriendId) return;
+                
+                const history = this.chats[this.activeFriendId] || [];
+                if (emptyState) emptyState.style.display = history.length > 0 ? 'none' : 'block';
+                if (history.length === 0) return;
 
                 let lastSender = null;
                 const friend = this.friends[this.activeFriendId];
@@ -1407,23 +1419,25 @@
             },
 
             async switchCamera() {
-                if (this.localStream) {
+                if (this.localStream && this.localStream.getVideoTracks().length > 0) {
                     this.cameraMode = this.cameraMode === 'user' ? 'environment' : 'user';
-                    this.localStream.getVideoTracks().forEach(t => t.stop());
                     try {
                         const newStream = await navigator.mediaDevices.getUserMedia({ 
-                            video: { facingMode: this.cameraMode }, 
-                            audio: false 
+                            video: { facingMode: this.cameraMode }
                         });
-                        const newTrack = newStream.getVideoTracks()[0];
-                        this.localStream.removeTrack(this.localStream.getVideoTracks()[0]);
-                        this.localStream.addTrack(newTrack);
-                        document.getElementById('local-video-mini').srcObject = newStream;
-                        if (this.currentCall) {
-                            const sender = this.currentCall.peerConnection.getSenders().find(s => s.track.kind === 'video');
-                            if (sender) sender.replaceTrack(newStream.getVideoTracks()[0]);
+                        const newVideoTrack = newStream.getVideoTracks()[0];
+                        const oldVideoTrack = this.localStream.getVideoTracks()[0];
+                        
+                        this.localStream.removeTrack(oldVideoTrack);
+                        oldVideoTrack.stop();
+                        this.localStream.addTrack(newVideoTrack);
+                        
+                        document.getElementById('local-video-mini').srcObject = this.localStream;
+                        if (this.currentCall && this.currentCall.peerConnection) {
+                            const sender = this.currentCall.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+                            if (sender) sender.replaceTrack(newVideoTrack);
                         }
-                    } catch(e) { console.error(e); }
+                    } catch(e) { console.error("Erro ao trocar câmera:", e); }
                 }
             },
 
@@ -1567,13 +1581,13 @@
                 
                 document.getElementById('settings-modal').style.display = 'none';
                 
-                // Avisa os amigos sobre a mudança (handshake)
                 Object.keys(this.conns).forEach(fid => {
                     const c = this.conns[fid];
                     if (c && c.open) c.send({ 
                         type: 'handshake', 
                         name: this.config.name, 
                         avatar: this.config.avatar, 
+                        status: this.config.thinking,
                         id: this.config.id, 
                         lang: this.config.lang 
                     });
