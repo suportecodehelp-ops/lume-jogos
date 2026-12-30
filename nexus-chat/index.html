@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" translate="no">
+<!-- sem tradução automática do navegador -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Nexus Chat</title>
+    <meta name="google" content="notranslate">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -51,9 +53,41 @@
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #1e1f22; border-radius: 4px; }
+        .ed { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+        .ed .previa img { width: 120px; height: 120px; margin: 0 auto; }
+        .ed .abas { display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0; }
+        .ed .abas button { padding: 8px 12px; border-radius: 8px; background: #1e1f22; white-space: nowrap; font-size: 13px; }
+        .ed .abas .sel { background: #5865f2; }
+        .ed .cores { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+        .ed .cores input { width: 48px; height: 32px; vertical-align: middle; background: none; }
+        .ed .itens { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: max-content; gap: 8px; }
+        .ed .itens img { width: 100%; aspect-ratio: 1; background: #1e1f22; border-radius: 10px; border: 2px solid transparent; cursor: pointer; }
+        .ed .itens img.sel { border-color: #5865f2; }
+        .av > label { display: none; }
+        #setup-screen.login .painel { display: block; max-width: 24rem !important; height: auto; }
+        #setup-screen.login .painel > :not(h1):not(button) { display: none; }
+        /* Layout de computador */
+        @media (min-width: 768px) {
+            .painel { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: repeat(5, auto) 1fr; column-gap: 24px; max-width: 980px !important; height: min(92vh, 700px); }
+            .painel > * { grid-column: 2; }
+            .painel > .av { grid-column: 1; grid-row: 1 / 7; min-height: 0; margin: 0; }
+            .sidebar { width: 340px; }
+            #chat-messages, #chat-input-area { padding-left: max(16px, calc((100% - 900px) / 2)); padding-right: max(16px, calc((100% - 900px) / 2)); }
+        }
+        /* Layout de celular: lista de conversas e chat são telas separadas */
+        @media (max-width: 767.98px) {
+            #setup-screen { padding: 0; }
+            .painel { width: 100%; max-width: none !important; height: 100dvh; max-height: 100dvh !important; overflow-y: auto; border-radius: 0; padding: 16px; }
+            .painel > .av { height: 70dvh; }
+            .sidebar { width: 100%; left: -100%; }
+            .sidebar .fa-times { display: none; }
+            header .fa-bars::before { content: "\f060"; }
+        }
     </style>
 </head>
 <body class="flex">
+
+    <div id="splash" class="fixed inset-0 z-[150] bg-[#313338] flex flex-col items-center justify-center gap-4"><h1 class="text-3xl font-bold text-white">Nexus Chat</h1><p class="text-gray-400 animate-pulse">Carregando...</p></div>
 
     <div id="setup-screen" class="fixed inset-0 bg-[#313338] z-[100] flex items-center justify-center p-4">
         <div class="bg-[#2b2d31] p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
@@ -304,6 +338,22 @@
     </div>
 
     <script>
+        // Nada vai para o aparelho: fica na memória e é gravado na conta
+        const memoria = {};
+        let gravar;
+        const localStorage = {
+            getItem: k => memoria[k] ?? null,
+            setItem(k, v) {
+                if (k === 'nexus_chats') {
+                    if (app.ready) app.msgDocs.forEach((f, id) => { if (!app.chats[f]) { app.msgDocs.delete(id); privado().doc(id).delete(); } });
+                    return;
+                }
+                memoria[k] = String(v);
+                clearTimeout(gravar);
+                gravar = setTimeout(() => { if (app.ready) privado().doc('state').set(memoria, { merge: true }); }, 400);
+            }
+        };
+
         const i18nDict = {
             pt: {
                 welcome: "Bem-vindo ao Nexus!",
@@ -1763,8 +1813,8 @@ sendFriendRequest() {
             renderPendingRequests() { base.renderPendingRequests.call(this); this.badge(); },
             system(title, body) {
                 if (!window.Notification || Notification.permission !== 'granted' || !document.hidden) return;
-                const fallback = () => { try { new Notification(title, { body }); } catch (e) {} };
-                if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(title, { body }) : fallback()); else fallback();
+                const fallback = () => { try { new Notification(title, { body, tag: title, renotify: true }); } catch (e) {} };
+                if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(title, { body, tag: title, renotify: true }) : fallback()); else fallback();
             },
             notify(user, msg) { this.updateTitle(); this.playSound(); this.showToast(`${user}: ${msg}`); navigator.vibrate?.(200); this.system(user, msg); },
             receiveMessage(id, name, text, off) {
@@ -1935,7 +1985,7 @@ sendFriendRequest() {
                 try {
                     const ref = userDoc(to).collection('inbox').doc();
                     await ref.set({ from: this.user.uid, data, at: Date.now() });
-                    if (['text','file','friend_request','calling'].includes(data.type) && WORKER_URL.startsWith('https'))
+                    if (['text','file','friend_request','calling','call_missed'].includes(data.type) && WORKER_URL.startsWith('https'))
                         await fetch(WORKER_URL, { method: 'POST', headers: { Authorization: await this.user.getIdToken() }, body: JSON.stringify({ to, id: ref.id }) });
                 } catch (e) { console.error(e); }
             },
@@ -1992,6 +2042,307 @@ sendFriendRequest() {
         document.addEventListener('click', async () => {
             if (window.Notification?.permission === 'default') await Notification.requestPermission();
             if (!app.pushOn) app.enablePush();
+        });
+
+        // ===== Conta (nada salvo no aparelho), telas, layouts e editor de avatar =====
+        const privado = () => userDoc(app.user.uid).collection('private');
+        const abas = [['top','Cabelo / chapéu',['hairColor','hatColor']],['skinColor','Pele',['skinColor']],['eyes','Olhos',[]],['eyebrows','Sobrancelha',[]],['mouth','Boca',[]],['facialHair','Barba',['facialHairColor']],['accessories','Acessórios',['accessoriesColor']],['clothing','Roupa',['clothesColor']],['backgroundColor','Fundo',['backgroundColor']],['prontos','Prontos',[]]];
+        const nomesCor = { hairColor:'Cabelo', hatColor:'Chapéu', skinColor:'Pele', facialHairColor:'Barba', accessoriesColor:'Acessório', clothesColor:'Roupa', backgroundColor:'Fundo' };
+        let opcoes = {};
+        const baseSettings = app.closeSettingsModal, baseRender = app.renderMessages, baseStore = app.addMessageToStore;
+
+        Object.assign(app, {
+            msgDocs: new Map(), aba: 'top',
+            toggleSidebar() {
+                // No celular o botão do topo é "voltar" para a lista de conversas
+                if (matchMedia('(max-width: 767.98px)').matches) { if (this.activeFriendId) this.closeCurrentChat(); return; }
+                el('sidebar').classList.toggle('active');
+            },
+            async start(auto) {
+                if (auto) return;
+                if (!this.user) {
+                    try { await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+                    catch (e) { this.showAlert('Erro no login: ' + e.message); }
+                    return;
+                }
+                const nome = el('user-name').value.trim();
+                if (!nome) return this.showAlert(this.t('namePrompt'));
+                this.config.name = nome; this.config.lang = el('user-lang').value;
+                this.enter();
+            },
+            async logged(user) {
+                if (!user) { if (this.user) return location.reload(); return this.screen('login'); }
+                if (this.user) return;
+                this.user = user; this.config.id = user.uid;
+                try {
+                    const antigo = window.localStorage, estado = (await privado().doc('state').get()).data() || {};
+                    // Traz para a conta o que a versão anterior deixou no aparelho
+                    const meu = antigo.getItem('nexus_id') === user.uid;
+                    const ler = k => estado[k] || (meu ? antigo.getItem(k) : null);
+                    Object.keys({ ...antigo }).concat(Object.keys(estado)).filter(k => k.startsWith('nexus_')).forEach(k => { const v = ler(k); if (v !== null) memoria[k] = v; });
+                    const j = (k, p) => memoria[k] ? JSON.parse(memoria[k]) : p;
+                    this.friends = j('nexus_friends', estado.friends ? JSON.parse(estado.friends) : {});
+                    this.pendingRequests = j('nexus_pending_reqs', []); this.sentReqs = j('nexus_sent_reqs', []); this.mail = j('nexus_mail', []);
+                    const perfil = (await userDoc(user.uid).get()).data();
+                    Object.assign(this.config, { name: memoria.nexus_name || perfil?.name || '', avatar: memoria.nexus_avatar || perfil?.avatar || this.config.avatar, thinking: memoria.nexus_thinking || perfil?.status || '', lang: memoria.nexus_lang || perfil?.lang || this.config.lang });
+                    const velhas = meu ? JSON.parse(antigo.getItem('nexus_chats') || '{}') : {};
+                    await this.loadChats();
+                    this.ready = true;
+                    for (const [f, lista] of Object.entries(velhas)) lista.forEach((m, i) => { this.inboxId = `old_${f}_${i}`; this.addMessageToStore(f, m); });
+                    this.inboxId = null;
+                    Object.keys({ ...antigo }).filter(k => k.startsWith('nexus_')).forEach(k => antigo.removeItem(k));
+                    el('user-name').value = this.config.name || user.displayName || '';
+                    el('user-name').disabled = false; el('name-locked-hint').classList.add('hidden');
+                    el('user-lang').value = this.config.lang; this.applyLanguage(this.config.lang); this.renderAvatarGrids();
+                    if (this.config.name) this.enter(); else this.screen('novo');
+                } catch (e) { this.screen('login'); this.user = null; this.showAlert('Erro ao carregar a conta: ' + e.message); }
+            },
+            async enter() {
+                this.screen('app');
+                await old.start.call(this, true);
+                ['name','avatar','thinking','lang'].forEach(k => localStorage.setItem('nexus_' + k, this.config[k]));
+                this.publish(); this.badge(); this.renderMessages();
+                db.collection('users').onSnapshot(s => {
+                    s.forEach(d => { const u = d.data(); this.users[d.id] = u; this.perfis[d.id] = u; if (this.friends[d.id]) { this.friends[d.id].name = u.name; this.applyProfile(d.id); } });
+                    this.renderContactList();
+                });
+                let fila = Promise.resolve();
+                userDoc(this.user.uid).collection('inbox').orderBy('at').onSnapshot(s => s.docChanges().forEach(c => {
+                    if (c.type !== 'added') return;
+                    const m = c.doc.data();
+                    fila = fila.then(async () => { this.inboxId = c.doc.id; await this.handleData(m.from, m.data); this.inboxId = null; await c.doc.ref.delete(); }).catch(e => console.error(e));
+                }));
+                this.enablePush();
+            },
+            screen(qual) {
+                const s = el('setup-screen'); el('splash').style.display = 'none';
+                s.style.display = qual === 'app' ? 'none' : 'flex';
+                s.classList.toggle('login', qual === 'login');
+                s.querySelector('button[onclick="app.start()"]').textContent = qual === 'login' ? 'Entrar com Google' : 'Salvar e entrar';
+            },
+
+            // Histórico na conta: um documento por mensagem
+            loadChats() {
+                this.chats = {};
+                return new Promise((ok, erro) => privado().onSnapshot(s => {
+                    let mudou = false;
+                    s.docChanges().filter(c => c.type === 'added' && c.doc.id.startsWith('m_') && !this.msgDocs.has(c.doc.id)).sort((a, b) => a.doc.id.localeCompare(b.doc.id)).forEach(c => {
+                        const d = c.doc.data(); this.msgDocs.set(c.doc.id, d.f); (this.chats[d.f] = this.chats[d.f] || []).push(d.msg); mudou = true;
+                    });
+                    if (mudou && this.ready) this.renderMessages();
+                    ok();
+                }, erro));
+            },
+            addMessageToStore(f, msg) {
+                const id = 'm_' + (this.inboxId || Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+                if (this.msgDocs.has(id)) return;
+                this.msgDocs.set(id, f); (this.chats[f] = this.chats[f] || []).push(msg);
+                privado().doc(id).set({ f, msg }).catch(e => this.showToast('Não salvou: ' + e.message));
+            },
+            saveFriends() { this.save('nexus_friends', this.friends); },
+
+            closeSettingsModal() {
+                const nome = el('settings-name-display').value.trim();
+                if (nome) { this.config.name = nome; localStorage.setItem('nexus_name', nome); el('my-name-display').textContent = nome; }
+                baseSettings.call(this);
+            },
+            renderMessages() {
+                baseRender.call(this);
+                if (matchMedia('(max-width: 767.98px)').matches) { el('sidebar').classList.toggle('active', !this.activeFriendId); el('mobile-overlay').classList.remove('active'); }
+            },
+
+            renderAvatarGrids() {
+                const atual = this.config.avatar;
+                const url = new URL(atual.includes('/avataaars/') ? atual : 'https://api.dicebear.com/7.x/avataaars/svg?seed=nexus&accessoriesProbability=0&facialHairProbability=0');
+                const com = (k, v) => {
+                    const u = new URL(url);
+                    if (k === 'accessories' || k === 'facialHair') u.searchParams.set(k + 'Probability', v ? 100 : 0);
+                    if (v) u.searchParams.set(k, v);
+                    return u.href;
+                };
+                const aba = abas.find(a => a[0] === this.aba);
+                const lista = this.aba === 'prontos' ? this.avatarPresets : (opcoes[this.aba] || []).map(v => com(this.aba, v));
+                if (['accessories','facialHair'].includes(this.aba)) lista.unshift(com(this.aba, ''));
+                ['setup-avatar-grid', 'settings-avatar-grid'].forEach(id => {
+                    const g = el(id), rolagem = g.querySelector('.itens')?.scrollTop || 0;
+                    g.parentElement.classList.add('av'); g.parentElement.parentElement.classList.add('painel');
+                    g.className = 'ed';
+                    g.innerHTML = `<div class="previa"><img src="${esc(atual)}"></div><div class="abas">${abas.map(a => `<button data-aba="${a[0]}" class="${a[0] === this.aba ? 'sel' : ''}">${a[1]}</button>`).join('')}</div><div class="cores">${aba[2].map(k => `<label>Cor: ${nomesCor[k]} <input type="color" data-cor="${k}" value="#${(url.searchParams.get(k) || 'b58143').slice(0, 6)}"></label>`).join('')}</div><div class="itens">${lista.map(src => `<img loading="lazy" src="${esc(src)}" class="${src === atual ? 'sel' : ''}">`).join('')}</div>`;
+                    g.querySelector('.itens').scrollTop = rolagem;
+                    g.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { this.aba = b.dataset.aba; g.querySelector('.itens').scrollTop = 0; this.renderAvatarGrids(); });
+                    g.querySelectorAll('.itens img').forEach((img, i) => img.onclick = () => { this.config.avatar = lista[i]; this.renderAvatarGrids(); });
+                    g.querySelectorAll('[data-cor]').forEach(c => c.onchange = () => { this.config.avatar = com(c.dataset.cor, c.value.slice(1)); this.renderAvatarGrids(); });
+                });
+            }
+        });
+        fetch('https://api.dicebear.com/7.x/avataaars/schema.json').then(r => r.json()).then(s => {
+            Object.entries(s.properties).forEach(([k, p]) => { if (p.items?.enum) opcoes[k] = p.items.enum; });
+            app.renderAvatarGrids();
+        }).catch(e => console.error('Avatar:', e));
+        el('settings-name-display').disabled = false;
+        el('settings-name-display').classList.replace('cursor-not-allowed', 'cursor-text');
+
+        // ===== Idiomas, tradução por IA, busca de amigos, ordem das conversas e chamada =====
+        const IDIOMAS = ['en','es','fr','de','it','ja'];
+        const TEXTOS = `Carregando...|Loading...|Cargando...|Chargement...|Lädt...|Caricamento...|読み込み中...
+Entrar com Google|Sign in with Google|Entrar con Google|Se connecter avec Google|Mit Google anmelden|Accedi con Google|Googleでログイン
+Salvar e entrar|Save and enter|Guardar y entrar|Enregistrer et entrer|Speichern und starten|Salva ed entra|保存して始める
+Correio|Inbox|Buzón|Boîte|Postfach|Posta|受信箱
+Fechar|Close|Cerrar|Fermer|Schließen|Chiudi|閉じる
+Pessoas no app|People on the app|Personas en la app|Personnes sur l'appli|Personen in der App|Persone nell'app|ユーザー一覧
+Buscar por nome ou ID|Search by name or ID|Buscar por nombre o ID|Chercher par nom ou ID|Nach Name oder ID suchen|Cerca per nome o ID|名前かIDで検索
+Adicionar|Add|Añadir|Ajouter|Hinzufügen|Aggiungi|追加
+Amigo|Friend|Amigo|Ami|Freund|Amico|友達
+Enviado|Sent|Enviado|Envoyé|Gesendet|Inviato|送信済み
+Usuário|User|Usuario|Utilisateur|Benutzer|Utente|ユーザー
+Mudar para vídeo|Switch to video|Cambiar a video|Passer en vidéo|Zu Video wechseln|Passa al video|ビデオに切替
+Chamada Recebida|Incoming call|Llamada entrante|Appel entrant|Eingehender Anruf|Chiamata in arrivo|着信
+Novas mensagens|New messages|Mensajes nuevos|Nouveaux messages|Neue Nachrichten|Nuovi messaggi|新着メッセージ
+Chamada de voz {}|Voice call {}|Llamada de voz {}|Appel vocal {}|Sprachanruf {}|Chiamata vocale {}|音声通話 {}
+Chamada de vídeo {}|Video call {}|Videollamada {}|Appel vidéo {}|Videoanruf {}|Videochiamata {}|ビデオ通話 {}
+Chamada perdida {}|Missed call {}|Llamada perdida {}|Appel manqué {}|Verpasster Anruf {}|Chiamata persa {}|不在着信 {}
+{} quer mudar para chamada de vídeo. Aceitar?|{} wants to switch to video. Accept?|{} quiere cambiar a video. ¿Aceptar?|{} veut passer en vidéo. Accepter ?|{} möchte zu Video wechseln. Annehmen?|{} vuole passare al video. Accetti?|{}さんがビデオに切り替えます。許可しますか？
+Você não está mais na lista de amigos de {}. Envie um novo pedido de amizade.|You are no longer on {}'s friend list. Send a new request.|Ya no estás en la lista de amigos de {}. Envía una nueva solicitud.|Vous n'êtes plus dans les amis de {}. Envoyez une nouvelle demande.|Du bist nicht mehr in der Freundesliste von {}. Sende eine neue Anfrage.|Non sei più tra gli amici di {}. Invia una nuova richiesta.|{}さんの友達リストから外れました。もう一度申請してください。
+Vocês não são mais amigos. Envie um novo pedido de amizade.|You are no longer friends. Send a new request.|Ya no son amigos. Envía una nueva solicitud.|Vous n'êtes plus amis. Envoyez une nouvelle demande.|Ihr seid nicht mehr befreundet. Sende eine neue Anfrage.|Non siete più amici. Invia una nuova richiesta.|友達ではありません。もう一度申請してください。
+Pedido de vídeo enviado|Video request sent|Solicitud de video enviada|Demande vidéo envoyée|Videoanfrage gesendet|Richiesta video inviata|ビデオ申請を送信しました
+Pedido de vídeo recusado.|Video request declined.|Solicitud de video rechazada.|Demande vidéo refusée.|Videoanfrage abgelehnt.|Richiesta video rifiutata.|ビデオ申請は拒否されました。
+Arquivo grande demais (máximo de uns 600 KB). Ele não foi enviado.|File too large (about 600 KB max). Not sent.|Archivo demasiado grande (máx. 600 KB). No se envió.|Fichier trop grand (600 Ko max). Non envoyé.|Datei zu groß (max. 600 KB). Nicht gesendet.|File troppo grande (max 600 KB). Non inviato.|ファイルが大きすぎます（約600KBまで）。
+Erro no login: {}|Sign-in error: {}|Error de acceso: {}|Erreur de connexion : {}|Anmeldefehler: {}|Errore di accesso: {}|ログインエラー: {}
+Cabelo / chapéu|Hair / hat|Pelo / sombrero|Cheveux / chapeau|Haare / Hut|Capelli / cappello|髪・帽子
+Pele|Skin|Piel|Peau|Haut|Pelle|肌
+Olhos|Eyes|Ojos|Yeux|Augen|Occhi|目
+Sobrancelha|Eyebrows|Cejas|Sourcils|Augenbrauen|Sopracciglia|眉
+Boca|Mouth|Boca|Bouche|Mund|Bocca|口
+Barba|Beard|Barba|Barbe|Bart|Barba|ひげ
+Acessórios|Accessories|Accesorios|Accessoires|Accessoires|Accessori|アクセサリー
+Roupa|Clothes|Ropa|Vêtements|Kleidung|Vestiti|服
+Fundo|Background|Fondo|Fond|Hintergrund|Sfondo|背景
+Prontos|Presets|Listos|Prêts|Vorlagen|Pronti|プリセット
+Cor: {}|Color: {}|Color: {}|Couleur : {}|Farbe: {}|Colore: {}|色: {}`.split('\n').map(l => {
+            const p = l.split('|');
+            return { re: new RegExp('^' + p[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{}', '(.*)') + '$'), t: p };
+        });
+        const traduzirUI = v => {
+            const i = IDIOMAS.indexOf(app.config.lang), limpo = v.trim();
+            if (i < 0 || !limpo) return v;
+            for (const { re, t } of TEXTOS) {
+                const m = limpo.match(re);
+                if (m) return v.replace(limpo, () => t[i + 1].replace('{}', () => m[1] ? traduzirUI(m[1]) : ''));
+            }
+            return v;
+        };
+        function ajustar(no) {
+            if (no.nodeType === 3) {
+                if (no.nodeValue !== no.saida) no.pt = no.nodeValue;
+                // Mensagens das pessoas não podem ser trocadas pelo dicionário
+                if (no.parentElement?.closest('#chat-messages') && !/^(Chamada |Novas mensagens)/.test(no.pt.trim())) return;
+                no.saida = traduzirUI(no.pt);
+                if (no.nodeValue !== no.saida) no.nodeValue = no.saida;
+            } else if (no.nodeType === 1 && !['SCRIPT','STYLE'].includes(no.tagName)) {
+                ['title','placeholder'].forEach(a => {
+                    if (!no.hasAttribute(a) || no.dataset['i18n' + a]) return;
+                    if (no.getAttribute(a) !== no['saida_' + a]) no['pt_' + a] = no.getAttribute(a);
+                    no['saida_' + a] = traduzirUI(no['pt_' + a]);
+                    no.setAttribute(a, no['saida_' + a]);
+                });
+                no.childNodes.forEach(ajustar);
+            }
+        }
+        new MutationObserver(l => l.forEach(m => m.type === 'characterData' ? ajustar(m.target) : m.addedNodes.forEach(ajustar))).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+        const v3 = {}; ['applyLanguage','handleData','openAddFriendModal','renderContactList','addMessageToStore','startCall','endCall','initPeer','enter'].forEach(k => v3[k] = app[k]);
+        const codigo = id => id.slice(0, 6).toUpperCase();
+        Object.assign(app, {
+            applyLanguage(l) { v3.applyLanguage.call(this, l); ajustar(document.body); },
+            async handleData(from, data) {
+                if (data.type === 'call_missed') {
+                    if (this.friends[from] && Date.now() - (this.perdida?.[from] || 0) > 60000) this.callLog(from, 'audio', 'Chamada perdida');
+                    return;
+                }
+                if (data.type === 'call_ended' && this.incomingCall?.peer === 'NEXUS-' + from) (this.perdida = this.perdida || {})[from] = Date.now();
+                if (data.type === 'call_rejected') this.tocando = null;
+                // Traduz sempre: a pessoa pode escrever num idioma diferente do app dela
+                if (data.type === 'text' && this.friends[from]) data = { ...data, content: await this.translateText(String(data.content || ''), this.config.lang), lang: this.config.lang };
+                return v3.handleData.call(this, from, data);
+            },
+
+            async enter() {
+                await v3.enter.call(this);
+                el('my-id-display').textContent = '#' + codigo(this.user.uid);
+            },
+            copyInvite() {
+                const c = codigo(this.user.uid);
+                navigator.clipboard?.writeText(c).catch(() => {});
+                this.showAlert('ID: ' + c);
+            },
+            openAddFriendModal(busca) {
+                v3.openAddFriendModal.call(this);
+                let campo = el('people-search');
+                if (!campo) {
+                    campo = document.createElement('input');
+                    campo.id = 'people-search'; campo.placeholder = 'Buscar por nome ou ID';
+                    campo.className = 'w-full bg-[#1e1f22] text-white p-2.5 rounded mb-3';
+                    campo.oninput = () => this.filtrarPessoas();
+                    el('people-list').before(campo);
+                }
+                if (typeof busca === 'string') campo.value = busca;
+                this.filtrarPessoas();
+            },
+            filtrarPessoas() {
+                const q = el('people-search').value.trim().replace(/^#/, '').toLowerCase();
+                const ids = Object.keys(this.users).filter(id => id !== this.user.uid);
+                [...el('people-list').children].forEach((linha, i) => {
+                    const id = ids[i], nome = linha.querySelector('span');
+                    if (!nome.querySelector('small')) nome.insertAdjacentHTML('beforeend', ` <small class="text-gray-500">#${codigo(id)}</small>`);
+                    linha.style.display = !q || codigo(id).toLowerCase() === q || String(this.users[id].name).toLowerCase().includes(q) ? '' : 'none';
+                });
+            },
+
+            renderContactList() {
+                this.friends = Object.fromEntries(Object.entries(this.friends).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)));
+                v3.renderContactList.call(this);
+            },
+            addMessageToStore(f, msg) {
+                const antes = this.msgDocs.size;
+                v3.addMessageToStore.call(this, f, msg);
+                // Importação de histórico antigo não muda a ordem
+                if (this.msgDocs.size > antes && this.friends[f] && !this.inboxId?.startsWith('old_')) { this.friends[f].last = Date.now(); this.saveFriends(); this.renderContactList(); }
+            },
+
+            initPeer() {
+                v3.initPeer.call(this);
+                const peer = this.peer, emitir = peer.emit;
+                // Destino ainda fechado: continua chamando enquanto a notificação toca no aparelho dele
+                peer.emit = (evento, ...args) => {
+                    if (evento === 'error' && args[0]?.type === 'peer-unavailable' && this.tocando && this.currentCall && !this.callStart) {
+                        clearTimeout(this.rediscar); this.rediscar = setTimeout(() => this.ligarDeNovo(), 4000);
+                        return true;
+                    }
+                    return emitir.call(peer, evento, ...args);
+                };
+            },
+            ligarDeNovo() {
+                const antiga = this.currentCall;
+                if (!antiga || !this.tocando || this.callStart) return;
+                const call = this.peer.call(antiga.peer, this.localStream, { metadata: antiga.metadata });
+                this.currentCall = call; antiga.close();
+                call.on('stream', s => { this.stopRingtone(); this.updateRemoteStream(s, call.metadata.type); });
+                call.on('close', () => { if (this.currentCall === call) this.endCall(false); });
+            },
+            async startCall(type, upgrade) {
+                if (!upgrade && !this.currentCall) {
+                    this.tocando = this.activeFriendId;
+                    clearTimeout(this.limite); this.limite = setTimeout(() => { if (this.currentCall && !this.callStart) this.endCall(); }, 45000);
+                }
+                return v3.startCall.call(this, type, upgrade);
+            },
+            endCall(warn, keep) {
+                const id = this.tocando, atendida = !!this.callStart;
+                v3.endCall.call(this, warn, keep);
+                if (this.upgrading || keep) return;
+                clearTimeout(this.rediscar); clearTimeout(this.limite); this.tocando = null;
+                if (id && !atendida) this.push(id, { type: 'call_missed' });
+            }
         });
 
         window.onload = () => app.init();
