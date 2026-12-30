@@ -83,6 +83,9 @@
             .sidebar .fa-times { display: none; }
             header .fa-bars::before { content: "\f060"; }
         }
+        :has(> img[src*="avataaars"]), :has(> img[src*="dicebear"]) { background: transparent !important; }
+        #setup-screen.login > div > :not(h1):not(button) { display: none !important; }
+        @media (min-width: 768px) { #mail-modal > div { max-width: 760px !important; } }
     </style>
 </head>
 <body class="flex">
@@ -587,7 +590,7 @@
 
         // Impede que nomes, mensagens e arquivos recebidos virem código na página
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const avatarSeguro = v => typeof v === 'string' && /^(https:\/\/api\.dicebear\.com\/|data:image\/)/.test(v) ? esc(v) : '';
+        const avatarSeguro = v => typeof v === 'string' && /^(https:\/\/api\.dicebear\.com\/|data:image\/)/.test(v) ? esc(v.replace(/&backgroundColor=[^&]*/g, '')) : '';
         const arquivoSeguro = v => typeof v === 'string' && v.startsWith('data:') ? esc(v) : '';
 
         const app = {
@@ -1991,7 +1994,6 @@ sendFriendRequest() {
             },
             connectTo(id, callback) { if (callback) callback({ send: d => this.push(id, d) }); },
             sendOrQueue(id, data) {
-                if (data.type === 'file' && JSON.stringify(data).length > 900000) return this.showAlert('Arquivo grande demais (máximo de uns 600 KB). Ele não foi enviado.');
                 this.push(id, data);
             },
             broadcastTyping() {
@@ -2377,7 +2379,6 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
             async handleData(from, data) {
                 const amigo = this.friends[from];
                 if (data.type === 'not_friend') return amigo ? this.falhou(from) : undefined;
-                if (data.type === 'text' && amigo) data = { ...data, content: await this.translateText(String(data.content || ''), this.config.lang, data.lang), lang: this.config.lang };
                 // O identificador só vale durante a gravação desta mensagem, sem espera no meio
                 const recebida = data.type === 'text' || data.type === 'file';
                 if (recebida) { this.inboxId = data._id; this.inboxAt = data._at; }
@@ -2475,6 +2476,262 @@ Não foi possível enviar a mensagem.|The message could not be sent.|No se pudo 
                 document.body.appendChild(tela);
             }
         });
+
+        // ===== Níveis, perfil, bloqueio, arquivos grandes, Gemini e bandeiras =====
+        const TRAVAS = { winterHat04: 10, eyepatch: 10, vomit: 10, frida: 20, hearts: 20, kurt: 20, turban: 30, moustacheMagnum: 30, hijab: 40, xDizzy: 40 };
+        const TITULOS = [[1,'Novato'],[10,'Tagarela'],[20,'Popular'],[30,'Veterano'],[40,'Lenda'],[50,'Mestre']];
+        const PAIS = { pt: 'br', en: 'us', es: 'es', fr: 'fr', de: 'de', it: 'it', ja: 'jp' };
+        const bandeira = l => `<img class="bandeira" src="https://flagcdn.com/20x15/${PAIS[l] || 'br'}.png" alt="${esc(l || '')}" style="display:inline;width:20px;height:15px;margin:0 4px">`;
+        const NOVOS = ['Nível','Título','Limpar correio','Bloquear','Desbloquear','Bloqueados','Sair da conta','No app há (dias)','Mensagens enviadas','Itens do avatar','Libera no nível {}','Foto ou vídeo','Tirar foto','Arquivo','Arquivo grande demais (máximo 5 MB).','Novato','Tagarela','Popular','Veterano','Lenda','Mestre','Essa pessoa não está mais na sua lista de amigos.'];
+        const prontos = new Set();
+        async function traduzirNovos(l) {
+            if (l === 'pt' || prontos.has(l)) return;
+            prontos.add(l);
+            const col = IDIOMAS.indexOf(l) + 1;
+            await Promise.all(NOVOS.map(async pt => {
+                try {
+                    const j = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${l}&dt=t&q=${encodeURIComponent(pt.replace('{}', '99'))}`)).json();
+                    let item = TEXTOS.find(x => x.t[0] === pt);
+                    if (!item) TEXTOS.push(item = { re: new RegExp('^' + pt.replace(/[().]/g, '\\$&').replace('{}', '(.*)') + '$'), t: [pt] });
+                    item.t[col] = j[0].map(p => p[0]).join('').replace('99', '{}');
+                } catch (e) { console.error(e); }
+            }));
+            ajustar(document.body);
+        }
+        const v6 = {}; ['handleData','addMessageToStore','publish','notify','startCall','saveFriends','renderMessages','renderContactList','renderPendingRequests','filtrarPessoas','renderAvatarGrids','openMail','finalizeSend','applyLanguage','enter','screen'].forEach(k => v6[k] = app[k]);
+        const lista = k => JSON.parse(memoria[k] || '[]');
+        const antes = new Map();
+
+        Object.assign(app, {
+            xp() { return Number(memoria.nexus_xp || 0); },
+            nivel() { return 1 + Math.floor(this.xp() / 30); },
+            ganhar(n) {
+                const nivel = this.nivel();
+                localStorage.setItem('nexus_xp', this.xp() + n);
+                if (this.nivel() > nivel) { this.addMail(`Nível ${this.nivel()}`); this.publish(); this.renderAvatarGrids(); }
+            },
+            publish() {
+                userDoc(this.user.uid).set({ name: this.config.name, avatar: this.config.avatar, status: this.config.thinking, lang: this.config.lang, xp: this.xp(), msgs: Number(memoria.nexus_msgs || 0), titulo: memoria.nexus_titulo || '', desde: Date.parse(this.user.metadata.creationTime) });
+            },
+            screen(qual) {
+                if (qual !== 'novo') return v6.screen.call(this, qual);
+                this.config.name = this.user.displayName || 'Usuário';
+                el('user-name').value = this.config.name; this.enter();
+            },
+            async enter() {
+                await v6.enter.call(this);
+                setInterval(() => { if (!document.hidden) this.ganhar(1); }, 60000);
+                setInterval(() => this.publish(), 600000);
+                traduzirNovos(this.config.lang);
+            },
+            applyLanguage(l) { v6.applyLanguage.call(this, l); traduzirNovos(l); if (this.ready) this.renderMessages(); },
+            async sair() {
+                try {
+                    const reg = await navigator.serviceWorker.ready, token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+                    await userDoc(this.user.uid).collection('private').doc('push').set({ tokens: firebase.firestore.FieldValue.arrayRemove(token) }, { merge: true });
+                } catch (e) {}
+                await firebase.auth().signOut();
+            },
+
+            async translateText(text, target, origem) {
+                if (!text || /^https?:\S+$/.test(text)) return text;
+                try {
+                    const r = await fetch(WORKER_URL, { method: 'POST', headers: { Authorization: await this.user.getIdToken() }, body: JSON.stringify({ translate: text, to: target }), signal: AbortSignal.timeout(9000) });
+                    if (r.ok) return (await r.json()).text || text;
+                } catch (e) { console.error(e); }
+                try {
+                    const j = await (await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(5000) })).json();
+                    return j[0].map(p => p[0]).join('');
+                } catch (e) { return text; }
+            },
+            async handleData(from, data) {
+                if (lista('nexus_blocked').includes(from)) { if (data.type === 'text' || data.type === 'file') this.sendTo(from, { type: 'not_friend' }); return; }
+                if (data.type === 'removed') { if (this.friends[from]) { this.friends[from].removed = true; this.saveFriends(); } return; }
+                if (data.type === 'part') return privado().doc(`p_${data.fid}_${data.i}`).set({ s: data.s });
+                if (data.type !== 'text' || !this.friends[from]) return v6.handleData.call(this, from, data);
+                const orig = String(data.content || ''), tl = this.config.lang;
+                const content = await this.translateText(orig, tl);
+                this.original = { orig, tl };
+                const fim = v6.handleData.call(this, from, { ...data, content, lang: tl });
+                this.original = null;
+                return fim;
+            },
+            addMessageToStore(f, msg) {
+                if (this.original && !msg.isMe && !msg.isCallLog) Object.assign(msg, this.original);
+                v6.addMessageToStore.call(this, f, msg);
+            },
+            // Ao trocar de idioma, refaz a tradução do que foi recebido
+            async retraduzir(id) {
+                const tl = this.config.lang;
+                const falta = (this.chats[id] || []).slice(-25).filter(m => !m.isMe && !m.isFile && !m.isCallLog && m.tl !== tl && !m.fazendo);
+                if (!falta.length) return;
+                for (const m of falta) {
+                    m.fazendo = true;
+                    m.orig = m.orig || m.text; m.text = await this.translateText(m.orig, tl); m.tl = tl; delete m.fazendo;
+                    if (m._id) privado().doc(m._id).set({ f: id, msg: m });
+                }
+                this.renderMessages();
+            },
+
+            finalizeSend(id, msg) {
+                const c = msg.fileData?.content;
+                if (c && c.length > 7000000) return this.showAlert('Arquivo grande demais (máximo 5 MB).');
+                localStorage.setItem('nexus_msgs', Number(memoria.nexus_msgs || 0) + 1); this.ganhar(2);
+                if (c && c.length > 600000) {
+                    const fid = Date.now() + Math.random().toString(36).slice(2, 6), n = Math.ceil(c.length / 600000);
+                    const partes = [...Array(n)].map((_, i) => c.slice(i * 600000, (i + 1) * 600000));
+                    msg.fileData = { ...msg.fileData, content: `parts:${fid}:${n}` };
+                    (async () => {
+                        for (let i = 0; i < n; i++) {
+                            await privado().doc(`p_${fid}_${i}`).set({ s: partes[i] });
+                            await this.push(id, { type: 'part', fid, i, s: partes[i] });
+                        }
+                        v6.finalizeSend.call(this, id, msg);
+                    })().catch(e => this.showAlert('Erro: ' + e.message));
+                    return;
+                }
+                v6.finalizeSend.call(this, id, msg);
+            },
+            async juntar(m) {
+                const [, fid, n] = m.fileData.content.split(':');
+                const docs = await Promise.all([...Array(+n)].map((_, i) => privado().doc(`p_${fid}_${i}`).get()));
+                if (docs.some(d => !d.exists)) return;
+                m.inteiro = docs.map(d => d.data().s).join(''); this.renderMessages();
+            },
+            menuArquivo() {
+                const tela = document.createElement('div');
+                tela.className = 'fixed inset-0 z-[170] bg-black/60 flex items-end md:items-center justify-center p-4';
+                tela.innerHTML = `<div class="bg-[#2b2d31] rounded-lg p-3 w-full max-w-xs space-y-2">${[['image/*,video/*','','Foto ou vídeo'],['image/*','environment','Tirar foto'],['','','Arquivo'],[null,'','Fechar']].map(o => `<button class="w-full bg-[#383a40] p-3 rounded" data-a="${o[0]}" data-c="${o[1]}">${o[2]}</button>`).join('')}</div>`;
+                tela.onclick = e => {
+                    const b = e.target.closest('button'), entrada = el('file-input');
+                    if (b && b.dataset.a !== 'null') { entrada.accept = b.dataset.a; b.dataset.c ? entrada.setAttribute('capture', b.dataset.c) : entrada.removeAttribute('capture'); entrada.click(); }
+                    tela.remove();
+                };
+                document.body.appendChild(tela);
+            },
+
+            startCall(type, upgrade) {
+                if (this.friends[this.activeFriendId]?.removed) return this.showAlert('Essa pessoa não está mais na sua lista de amigos.');
+                return v6.startCall.call(this, type, upgrade);
+            },
+            saveFriends() {
+                antes.forEach((removido, id) => { if (!this.friends[id] && !removido) this.sendTo(id, { type: 'removed' }); });
+                antes.clear(); Object.entries(this.friends).forEach(([id, f]) => antes.set(id, f.removed));
+                v6.saveFriends.call(this);
+            },
+            notify(nome, msg) { const toast = this.showToast; this.showToast = () => {}; v6.notify.call(this, nome, msg); this.showToast = toast; },
+
+            renderMessages() {
+                const id = this.activeFriendId, hist = this.chats[id] || [];
+                const guardado = hist.filter(m => m.inteiro).map(m => [m, m.fileData.content]);
+                guardado.forEach(([m]) => m.fileData.content = m.inteiro);
+                v6.renderMessages.call(this);
+                guardado.forEach(([m, c]) => m.fileData.content = c);
+                hist.forEach(m => { if (m.fileData?.content?.startsWith('parts:') && !m.inteiro && !m.pedindo) { m.pedindo = true; this.juntar(m); } });
+                const titulo = el('chat-title'), f = this.friends[id];
+                if (titulo && f) { titulo.innerHTML = bandeira(f.lang) + esc(f.name); titulo.style.cursor = 'pointer'; titulo.onclick = () => this.perfil(id); }
+                if (this.ready && f) this.retraduzir(id);
+            },
+            marcar(linha, id, alvo, nome) {
+                const u = this.users[id] || this.friends[id] || {};
+                if (nome && !nome.querySelector('.bandeira')) nome.insertAdjacentHTML('afterbegin', bandeira(u.lang));
+                if (alvo) { alvo.style.cursor = 'pointer'; alvo.onclick = e => { e.stopPropagation(); this.perfil(id); }; }
+            },
+            renderContactList() {
+                v6.renderContactList.call(this);
+                const imgs = [...document.querySelectorAll('.sidebar button[onclick^="app.removeFriend"]')];
+                imgs.forEach(b => {
+                    const id = b.getAttribute('onclick').split("'")[1];
+                    let linha = b; while (linha.parentElement && !linha.querySelector('.text-sm.font-bold')) linha = linha.parentElement;
+                    this.marcar(linha, id, linha.querySelector('img'), linha.querySelector('.text-sm.font-bold'));
+                });
+            },
+            filtrarPessoas() {
+                v6.filtrarPessoas.call(this);
+                const ids = Object.keys(this.users).filter(id => id !== this.user.uid);
+                [...el('people-list').children].forEach((l, i) => this.marcar(l, ids[i], l.querySelector('img'), l.querySelector('span')));
+            },
+            renderPendingRequests() {
+                v6.renderPendingRequests.call(this);
+                const caixa = el('pending-list'); if (!caixa) return;
+                [...caixa.children].forEach((item, i) => {
+                    const req = this.pendingRequests[i]; if (!req) return;
+                    const u = this.users[req.id] || this.perfis[req.id] || {}, nome = item.querySelector('.font-bold');
+                    nome.innerHTML = `<img src="${avatarSeguro(u.avatar)}" style="display:inline;width:48px;height:48px;margin-right:8px">${bandeira(u.lang)}${esc(req.name)} <small class="text-gray-500">#${codigo(req.id)}</small>`;
+                    this.marcar(item, req.id, nome.querySelector('img'));
+                    const b = document.createElement('button');
+                    b.className = 'w-full mt-2 text-xs text-red-400'; b.textContent = 'Bloquear';
+                    b.onclick = () => { this.save('nexus_blocked', [...lista('nexus_blocked'), req.id]); this.answerRequest(req.id); this.openMail(); };
+                    item.appendChild(b);
+                });
+            },
+            openMail() {
+                v6.openMail.call(this);
+                this.renderPendingRequests();
+                const caixa = el('mail-list');
+                const botao = (texto, acao) => { const b = document.createElement('button'); b.className = 'w-full bg-[#383a40] p-2 rounded text-sm'; b.textContent = texto; b.onclick = acao; return b; };
+                caixa.prepend(botao('Limpar correio', () => { this.mail = []; this.save('nexus_mail', []); this.openMail(); this.badge(); }));
+                const bloq = lista('nexus_blocked');
+                if (bloq.length) caixa.insertAdjacentHTML('beforeend', '<div class="text-xs font-bold text-red-400">Bloqueados</div>');
+                bloq.forEach(id => {
+                    const linha = document.createElement('div'); linha.className = 'flex items-center gap-2';
+                    linha.innerHTML = `<span class="flex-1">${bandeira(this.users[id]?.lang)}${esc(this.users[id]?.name || codigo(id))}</span>`;
+                    const b = botao('Desbloquear', () => { this.save('nexus_blocked', bloq.filter(x => x !== id)); this.openMail(); });
+                    b.style.width = 'auto'; linha.appendChild(b); caixa.appendChild(linha);
+                });
+            },
+
+            perfil(id) {
+                const meu = id === this.user.uid, u = this.users[id]; if (!u) return;
+                const nivel = meu ? this.nivel() : 1 + Math.floor((u.xp || 0) / 30);
+                const liberados = TITULOS.filter(t => nivel >= t[0]).map(t => t[1]);
+                const titulo = liberados.includes(u.titulo) ? u.titulo : liberados.at(-1);
+                const itens = u.avatar?.includes('/avataaars/') ? [...new URL(u.avatar).searchParams] : [];
+                const tela = document.createElement('div');
+                tela.className = 'fixed inset-0 z-[160] bg-black/70 flex items-center justify-center p-4';
+                const linha = (r, v) => `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-400">${r}</span><span>${v}</span></div>`;
+                tela.innerHTML = `<div class="bg-[#2b2d31] rounded-lg p-5 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-2">
+                    <img src="${avatarSeguro(u.avatar)}" style="width:140px;height:140px;margin:auto">
+                    <h3 class="text-xl font-bold text-center">${bandeira(u.lang)}${esc(u.name)}</h3>
+                    <p class="text-center text-indigo-300 italic">${esc(u.status || '')}</p>
+                    ${linha('ID', '#' + codigo(id))}${linha('Nível', nivel)}
+                    ${linha('Título', meu ? `<select class="bg-[#1e1f22] rounded p-1">${liberados.map(t => `<option value="${t}" ${t === titulo ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<b>${titulo}</b>`)}
+                    ${linha('No app há (dias)', u.desde ? Math.floor((Date.now() - u.desde) / 864e5) + 1 : '-')}${linha('Mensagens enviadas', Number(u.msgs || 0))}
+                    <div class="text-xs font-bold text-gray-400 pt-2">Itens do avatar</div>
+                    ${itens.filter(([k]) => !/Probability|seed|background/.test(k)).map(([k, v]) => linha(abas.find(a => a[0] === k)?.[1] || nomesCor[k] || k, /^[0-9a-f]{6}$/i.test(v) ? `<span style="display:inline-block;width:28px;height:14px;background:#${v}"></span>` : esc(v))).join('')}
+                    <button class="w-full bg-[#5865f2] p-2.5 rounded font-bold">Fechar</button></div>`;
+                tela.querySelector('button').onclick = () => tela.remove();
+                const escolha = tela.querySelector('select');
+                if (escolha) escolha.onchange = () => { localStorage.setItem('nexus_titulo', escolha.value); this.publish(); };
+                document.body.appendChild(tela);
+            },
+            renderAvatarGrids() {
+                v6.renderAvatarGrids.call(this);
+                document.querySelectorAll('.ed .itens img').forEach(img => {
+                    const req = TRAVAS[new URL(img.src, location.href).searchParams.get(this.aba)];
+                    if (!req || this.nivel() >= req) return;
+                    const capa = document.createElement('div'); capa.style.position = 'relative';
+                    img.before(capa); capa.appendChild(img); img.style.opacity = '.3';
+                    capa.insertAdjacentHTML('beforeend', `<span style="position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:12px">🔒 ${req}</span>`);
+                    img.onclick = () => this.showAlert(`Libera no nível ${req}`);
+                });
+            }
+        });
+
+        // Imagem de avatar que falhar é pedida de novo, com espera maior a cada vez
+        document.addEventListener('error', e => {
+            const img = e.target, n = Number(img.dataset?.tentativa || 0);
+            if (img.tagName !== 'IMG' || !img.src.includes('dicebear') || n >= 5) return;
+            img.dataset.tentativa = n + 1;
+            const src = img.src;
+            setTimeout(() => { img.removeAttribute('src'); img.src = src; }, 700 * (n + 1) + Math.random() * 500);
+        }, true);
+        el('file-input').closest('label').onclick = e => { if (e.target.tagName !== 'INPUT') { e.preventDefault(); app.menuArquivo(); } };
+        const meuPerfil = el('my-id-display').parentElement;
+        meuPerfil.style.cursor = 'pointer'; meuPerfil.onclick = () => app.perfil(app.user.uid);
+        const sair = document.createElement('button');
+        sair.className = 'w-full mt-2 p-2 rounded bg-red-600 font-bold'; sair.textContent = 'Sair da conta'; sair.onclick = () => app.sair();
+        el('settings-lang-select').parentElement.parentElement.appendChild(sair);
 
         window.onload = () => app.init();
     </script>
