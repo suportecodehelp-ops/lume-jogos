@@ -220,6 +220,7 @@
             <p id="multi_desc">Compartilhe o cuidado com seu parceiro(a):</p>
             <button class="btn-connect" onclick="initHost()" id="btnHost">Gerar ID</button>
             <div id="hostIdDisplay" style="margin: 10px; font-weight: bold; color: var(--primary);"></div>
+            <button class="btn-connect" id="btnCopyLink" style="display:none; margin-bottom: 10px;" onclick="copyInviteLink()">📋 Copiar Link de Convite</button>
             <input type="text" id="partnerId" placeholder="ID do Parceiro">
             <button class="btn-connect" onclick="connectToPartner()" id="btnJoin">Conectar</button>
         </div>
@@ -284,6 +285,7 @@
             peer.on('open', (id) => {
                 document.getElementById('hostIdDisplay').innerText = "ID: " + id;
                 document.getElementById('btnHost').style.display = 'none';
+                document.getElementById('btnCopyLink').style.display = 'inline-block';
             });
             peer.on('connection', (c) => {
                 conn = c;
@@ -293,10 +295,19 @@
 
         function connectToPartner() {
             const id = document.getElementById('partnerId').value;
+            if (!id) return;
+            localStorage.setItem('lume_partner_id', id);
             peer = new Peer();
             peer.on('open', () => {
                 conn = peer.connect(id);
                 setupConn();
+            });
+        }
+
+        function copyInviteLink() {
+            const url = window.location.href.split('?')[0] + "?partner=" + peer.id;
+            navigator.clipboard.writeText(url).then(() => {
+                alert(lang === 'pt' ? "Link de convite copiado! Envie para Emma." : "Invite link copied! Send it to Emma.");
             });
         }
 
@@ -406,7 +417,19 @@
             }
         }, 3000);
 
-        updateUI();
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const partnerParam = urlParams.get('partner');
+            const savedId = localStorage.getItem('lume_partner_id');
+            
+            if (partnerParam) {
+                document.getElementById('partnerId').value = partnerParam;
+                setTimeout(connectToPartner, 500);
+            } else if (savedId) {
+                document.getElementById('partnerId').value = savedId;
+            }
+            updateUI();
+        });
     </script>
 </body>
 </html>
