@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nossa Casa / Our Home</title>
+<style>
+body{margin:0;background:#1f3a4d;color:#fff;font-family:Trebuchet MS,sans-serif;text-align:center}
+main{max-width:800px;margin:auto;padding:8px}
+canvas{width:100%;border-radius:12px;touch-action:none;background:#8fc77a}
+input,select,button{font:inherit;padding:9px 12px;margin:4px;border-radius:8px;border:0}
+button{background:#ffc857;color:#222;cursor:pointer;font-weight:bold}
+#jogo{display:none}
+#bars{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 12px;font-size:13px;text-align:left}
+meter{width:100%}
+</style>
+</head>
+<body>
+<main>
+<section id="entrada">
+<h1>🏡 Nossa Casa / Our Home</h1>
+<p>Os dois digitam a mesma senha.<br>Both type the same password.</p>
+<input id="nome" placeholder="Seu nome / Your name" maxlength="12"><br>
+<select id="corpo"><option value="0">👨 Pai / Dad</option><option value="1">👩 Mãe / Mom</option></select><br>
+<input id="senha" type="password" placeholder="Senha secreta (8+) / Secret password"><br>
+<button id="entrar">Entrar / Join</button>
+</section>
+<p id="aviso"></p>
+<section id="jogo">
+<div id="topo"></div>
+<canvas id="c" width="800" height="500"></canvas>
+<div id="bars"></div>
+<p>
+<button data-a="filho">👶 Ter filho / Have a baby</button>
+<button data-a="fome">🍼 Alimentar / Feed</button>
+<button data-a="limpo">🧷 Trocar ou banho / Clean</button>
+<button data-a="alegria">🧸 Brincar / Play</button>
+<button data-a="sono">🌙 Ninar / Put to sleep</button>
+</p>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), x=$('c').getContext('2d');
+// x, y, ícone, nome, efeitos, custo em dinheiro, comida
+const LUGARES=[
+[90,90,'🛏️','Dormir / Sleep',{energia:60}],
+[250,90,'🚿','Banho / Shower',{higiene:70}],
+[420,90,'🍳','Comer / Eat',{fome:50},0,-1],
+[580,90,'📺','TV',{diversao:35}],
+[720,90,'💻','Trabalhar / Work',{energia:-15,diversao:-10},-30],
+[90,420,'🛒','Mercado / Market (+5 🍎 $20)',{},20,5],
+[720,420,'🌳','Parque / Park',{diversao:60,energia:-10}],
+[400,420,'🍼','Berço / Crib',{}]
+];
+const NEC={fome:'🍎 Fome / Food',energia:'⚡ Energia / Energy',higiene:'🧼 Higiene / Clean',diversao:'🎈 Diversão / Fun'};
+const boneco=(px)=>({nome:'',px,py:260,tx:px,ty:260,uso:-1,on:false,fome:80,energia:80,higiene:80,diversao:80});
+let S={dinheiro:100,comida:5,p:[boneco(340),boneco(460)],filhos:[],quer:[0,0],msg:''};
+let eu=0,host=false,peer,con,chave;
+const lim=v=>Math.max(0,Math.min(100,v));
+const aviso=t=>$('aviso').textContent=t;
+
+$('entrar').onclick=async()=>{
+ const nome=$('nome').value.trim(), senha=$('senha').value;
+ if(!nome||senha.length<8)return aviso('Nome e senha com 8+ letras / Name and 8+ character password');
+ eu=+$('corpo').value;
+ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('nossacasa|'+senha));
+ chave='nc-'+[...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+ $('entrar').disabled=true; aviso('Conectando... / Connecting...');
+ abrirCasa(nome);
+};
+
+function abrirCasa(nome){
+ peer=new Peer(chave);
+ peer.on('open',()=>{
+  host=true;
+  try{const s=JSON.parse(localStorage.getItem(chave));if(s)S=s}catch(e){}
+  S.p.forEach(p=>p.on=false);
+  Object.assign(S.p[eu],{nome,on:true});
+  comecar(); aviso('Esperando seu amor... / Waiting for your love...');
+ });
+ peer.on('connection',c=>{
+  c.on('data',d=>{
+   if(d.tipo==='oi'){
+    if(con&&con.open&&con!==c)return c.close(); // só duas pessoas
+    con=c; Object.assign(S.p[1-eu],{nome:String(d.nome).slice(0,12),on:true});
+    c.send({tipo:'voce',i:1-eu}); aviso('❤️ Juntos / Together');
+   } else if(c===con) agir(1-eu,d);
+  });
+  c.on('close',()=>{if(c===con){S.p[1-eu].on=false;aviso('A outra pessoa saiu / The other player left')}});
+ });
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'){peer.destroy();visitar(nome)}
+  else{aviso('Erro de conexão, recarregue / Connection error, reload ('+e.type+')')}
+ });
+}
+function visitar(nome){
+ peer=new Peer();
+ peer.on('open',()=>{
+  con=peer.connect(chave,{reliable:true});
+  con.on('open',()=>con.send({tipo:'oi',nome}));
+  con.on('data',d=>{
+   if(d.tipo==='voce'){eu=d.i;comecar();aviso('❤️ Juntos / Together')}
+   else{S=d.S;salvar()}
+  });
+  con.on('close',()=>aviso('Conexão encerrada. Recarregue os dois / Disconnected. Both reload'));
+ });
+ peer.on('error',e=>aviso('Erro, recarregue / Error, reload ('+e.type+')'));
+}
+function salvar(){try{localStorage.setItem(chave,JSON.stringify(S))}catch(e){}}
+function mandar(d){host?agir(eu,d):con&&con.open&&con.send(d)}
+
+// Só o host calcula o jogo
+function agir(i,d){
+ const p=S.p[i];
+ if(d.tipo==='ir'){p.tx=Math.max(20,Math.min(780,+d.x||0));p.ty=Math.max(20,Math.min(480,+d.y||0));p.uso=d.uso}
+ if(d.tipo!=='botao')return;
+ if(d.a==='filho'){
+  if(S.filhos.length>=3)return S.msg='Máximo de 3 filhos / Max 3 kids';
+  S.quer[i]=Date.now();
+  if(Date.now()-S.quer[1-i]<30000){
+   S.quer=[0,0];
+   const nomes=['Luna','Theo','Mel','Noah','Lia','Davi'];
+   S.filhos.push({nome:nomes[Math.random()*6|0],cuidados:0,fome:70,limpo:70,alegria:70,sono:70});
+   S.msg='A cegonha chegou! / The stork arrived! 👶';
+  } else S.msg=p.nome+' quer um filho. Aperte também! / wants a baby. Press too!';
+  return;
+ }
+ if(!S.filhos.length)return S.msg='Ainda sem filhos / No kids yet';
+ if(Math.hypot(p.px-400,p.py-420)>90)return S.msg='Vá até o berço / Go to the crib';
+ const f=S.filhos.reduce((a,b)=>b[d.a]<a[d.a]?b:a);
+ if(f[d.a]>90)return S.msg=f.nome+' não precisa agora / is fine for now';
+ if(d.a==='fome'){if(S.comida<1)return S.msg='Sem comida / No food';S.comida--}
+ f[d.a]=lim(f[d.a]+40);f.cuidados++;S.msg=p.nome+' ❤️ '+f.nome;
+}
+function usar(p){
+ const l=LUGARES[p.uso];p.uso=-1;
+ if(!l)return;
+ const [, , ,nome,ef,custo=0,comida=0]=l;
+ if(custo>S.dinheiro)return S.msg='Sem dinheiro / Not enough money';
+ if(S.comida+comida<0)return S.msg='Sem comida, vá ao mercado / No food, go to the market';
+ S.dinheiro-=custo;S.comida+=comida;
+ for(const k in ef)p[k]=lim(p[k]+ef[k]);
+ S.msg=p.nome+': '+nome;
+}
+let antes=Date.now(),tique=0;
+function passo(){
+ const t=Date.now(),dt=Math.min(2,(t-antes)/1000);antes=t;
+ for(const p of S.p){
+  if(!p.on)continue;
+  const dx=p.tx-p.px,dy=p.ty-p.py,dist=Math.hypot(dx,dy),v=(p.energia<10?70:200)*dt;
+  if(dist<=v){p.px=p.tx;p.py=p.ty;if(p.uso>=0)usar(p)}else{p.px+=dx/dist*v;p.py+=dy/dist*v}
+  for(const k in NEC)p[k]=lim(p[k]-dt*.3);
+ }
+ for(const f of S.filhos)for(const k of ['fome','limpo','alegria','sono'])f[k]=lim(f[k]-dt*.25);
+ if(con&&con.open)con.send({tipo:'estado',S});
+ if(++tique%50===0)salvar();
+}
+function comecar(){
+ $('entrada').style.display='none';$('jogo').style.display='block';
+ if(host)setInterval(passo,100);
+ setInterval(desenhar,100);
+}
+function texto(t,a,b,s=14){x.font=s+'px sans-serif';x.textAlign='center';x.fillStyle='#222';x.fillText(t,a,b)}
+function desenhar(){
+ x.clearRect(0,0,800,500);
+ x.fillStyle='#e8c99b';x.fillRect(20,20,760,320); // casa
+ x.strokeStyle='#8a5a3b';x.lineWidth=8;x.strokeRect(20,20,760,320);
+ for(const l of LUGARES){texto(l[2],l[0],l[1],46);texto(l[3],l[0],l[1]+30,12)}
+ S.filhos.forEach((f,i)=>{
+  const a=330+i*70, idade=f.cuidados<20?'👶':f.cuidados<50?'🧒':'🧑';
+  texto(idade,a,350,40);
+  const pior=Math.min(f.fome,f.limpo,f.alegria,f.sono);
+  texto(f.nome+(pior<35?' 😢':''),a,372);
+ });
+ S.p.forEach((p,i)=>{if(p.on){texto(i?'👩':'👨',p.px,p.py,48);texto(p.nome,p.px,p.py-46)}});
+ $('topo').textContent='💰 '+S.dinheiro+'   🍎 '+S.comida+'   '+S.msg;
+ const eus=S.p[eu];
+ let h=Object.entries(NEC).map(([k,n])=>`<label>${n}<meter max="100" low="30" high="60" optimum="100" value="${eus[k]}"></meter></label>`).join('');
+ h+=S.filhos.map(f=>`<label>👶 ${['fome','limpo','alegria','sono'].map((k,j)=>['🍼','🧷','🧸','🌙'][j]+Math.round(f[k])).join(' ')} (${String(f.nome).replace(/[<>&]/g,'')})</label>`).join('');
+ $('bars').innerHTML=h;
+}
+$('c').onpointerdown=e=>{
+ const r=e.target.getBoundingClientRect();
+ let a=(e.clientX-r.left)*800/r.width,b=(e.clientY-r.top)*500/r.height;
+ const uso=LUGARES.findIndex(l=>Math.hypot(l[0]-a,l[1]-b)<50);
+ if(uso>=0){a=LUGARES[uso][0];b=LUGARES[uso][1]}
+ mandar({tipo:'ir',x:a,y:b,uso});
+};
+document.querySelectorAll('[data-a]').forEach(bt=>bt.onclick=()=>mandar({tipo:'botao',a:bt.dataset.a}));
+</script>
+</body>
+</html>
