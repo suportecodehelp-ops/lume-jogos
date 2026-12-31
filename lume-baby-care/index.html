@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lume Baby Care - Our Little One</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg: #fdf6e3;
+            --card: #ffffff;
+            --primary: #ffb7b2;
+            --secondary: #b2e2f2;
+            --text: #5d5d5d;
+            --danger: #ff6961;
+            --success: #77dd77;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { 
+            background-color: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .lang-btn {
+            background: none;
+            border: 2px solid var(--primary);
+            border-radius: 20px;
+            padding: 5px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .game-container {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            position: relative;
+        }
+
+        .baby-display {
+            font-size: 80px;
+            margin: 20px 0;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-bar {
+            background: #eee;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .stat-fill {
+            height: 100%;
+            transition: width 0.5s ease-out;
+        }
+
+        .stat-item label { font-size: 12px; font-weight: bold; text-transform: uppercase; }
+
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        button.action-btn {
+            background: var(--secondary);
+            border: none;
+            padding: 12px 5px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        button.action-btn:hover { transform: translateY(-3px); filter: brightness(0.9); }
+        button.action-btn:active { transform: scale(0.95); }
+
+        .log-box {
+            margin-top: 20px;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-style: italic;
+            min-height: 40px;
+        }
+
+        .multiplayer-panel {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+            font-size: 12px;
+        }
+
+        input {
+            padding: 8px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            margin: 5px;
+            width: 150px;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.9);
+            border-radius: 30px;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .btn-connect {
+            background: var(--primary);
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2 id="title">Lume Baby</h2>
+        <button class="lang-btn" onclick="toggleLang()">🇺🇸 / 🇧🇷</button>
+    </div>
+
+    <div class="game-container">
+        <div id="gameOver" class="overlay">
+            <h1 id="deadTitle">Oh não!</h1>
+            <p id="deadMsg">O bebê precisa de mais cuidados...</p>
+            <button class="btn-connect" onclick="resetGame()" id="reviveBtn">Recomeçar</button>
+        </div>
+
+        <div class="baby-display" id="babyEmoji">👶</div>
+        
+        <div class="stats-grid">
+            <div class="stat-item">
+                <label id="l_hunger">Fome</label>
+                <div class="stat-bar"><div id="bar_hunger" class="stat-fill" style="background: #ffb7b2;"></div></div>
+            </div>
+            <div class="stat-item">
+                <label id="l_energy">Energia</label>
+                <div class="stat-bar"><div id="bar_energy" class="stat-fill" style="background: #b2e2f2;"></div></div>
+            </div>
+            <div class="stat-item">
+                <label id="l_hygiene">Higiene</label>
+                <div class="stat-bar"><div id="bar_hygiene" class="stat-fill" style="background: #c3f0ca;"></div></div>
+            </div>
+            <div class="stat-item">
+                <label id="l_happy">Humor</label>
+                <div class="stat-bar"><div id="bar_happy" class="stat-fill" style="background: #fdfd96;"></div></div>
+            </div>
+            <div class="stat-item">
+                <label id="l_health">Saúde</label>
+                <div class="stat-bar"><div id="bar_health" class="stat-fill" style="background: #ff6961;"></div></div>
+            </div>
+            <div class="stat-item">
+                <label id="l_intel">Estudo</label>
+                <div class="stat-bar"><div id="bar_intel" class="stat-fill" style="background: #dec3f0;"></div></div>
+            </div>
+        </div>
+
+        <div class="actions-grid">
+            <button class="action-btn" onclick="handleAction('feed')">🍼 <span id="b_feed">Comer</span></button>
+            <button class="action-btn" onclick="handleAction('sleep')">😴 <span id="b_sleep">Dormir</span></button>
+            <button class="action-btn" onclick="handleAction('clean')">🛁 <span id="b_clean">Banho</span></button>
+            <button class="action-btn" onclick="handleAction('play')">🧸 <span id="b_play">Brincar</span></button>
+            <button class="action-btn" onclick="handleAction('heal')">💊 <span id="b_heal">Cuidar</span></button>
+            <button class="action-btn" onclick="handleAction('teach')">📚 <span id="b_teach">Ler</span></button>
+        </div>
+
+        <div class="log-box" id="actionLog">Bem-vindo(a) ao Lume Baby!</div>
+
+        <div class="multiplayer-panel">
+            <p id="multi_desc">Compartilhe o cuidado com seu parceiro(a):</p>
+            <button class="btn-connect" onclick="initHost()" id="btnHost">Gerar ID</button>
+            <div id="hostIdDisplay" style="margin: 10px; font-weight: bold; color: var(--primary);"></div>
+            <input type="text" id="partnerId" placeholder="ID do Parceiro">
+            <button class="btn-connect" onclick="connectToPartner()" id="btnJoin">Conectar</button>
+        </div>
+    </div>
+
+    <script>
+        let lang = 'pt';
+        let baby = {
+            hunger: 100,
+            energy: 100,
+            hygiene: 100,
+            happy: 100,
+            health: 100,
+            intel: 100,
+            alive: true,
+            age: 0
+        };
+
+        const texts = {
+            pt: {
+                title: "Lume Baby Care",
+                l_hunger: "Fome", l_energy: "Energia", l_hygiene: "Higiene",
+                l_happy: "Felicidade", l_health: "Saúde", l_intel: "Estudo",
+                b_feed: "Nutrição", b_sleep: "Soneca", b_clean: "Limpeza",
+                b_play: "Diversão", b_heal: "Medicina", b_teach: "Ensino",
+                deadTitle: "Ah não!", deadMsg: "O bebê precisa de mais atenção. Vamos tentar de novo?",
+                reviveBtn: "Recomeçar", multi_desc: "Cuidem juntos (Online):",
+                actions: {
+                    feed: ["deu uma papinha de maçã", "preparou uma mamadeira morna", "ofereceu brócolis cozido", "deu um biscoitinho de aveia", "preparou um purê de abóbora"],
+                    sleep: ["cantou uma canção de ninar", "ajeitou o berço", "colocou um ruído branco", "deu o cobertor favorito", "apagou as luzes"],
+                    clean: ["deu um banho com bolhas", "trocou a fralda", "limpou o rostinho", "cortou as unhinhas", "passou talquinho cheiroso"],
+                    play: ["brincou de esconde-esconde", "mostrou um móbile colorido", "rolou uma bola macia", "fez cócegas na barriga", "montou blocos de madeira"],
+                    heal: ["passou pomada", "checou a temperatura", "deu um abraço curativo", "limpou o narizinho", "levou ao pediatra imaginário"],
+                    teach: ["leu um livro de bichinhos", "ensinou a falar 'Papai'", "ensinou a falar 'Mamãe'", "mostrou as cores do arco-íris", "contou os dedinhos"]
+                }
+            },
+            en: {
+                title: "Lume Baby Care",
+                l_hunger: "Hunger", l_energy: "Energy", l_hygiene: "Hygiene",
+                l_happy: "Happiness", l_health: "Health", l_intel: "Learning",
+                b_feed: "Nutrition", b_sleep: "Nap Time", b_clean: "Cleaning",
+                b_play: "Fun", b_heal: "Medicine", b_teach: "Teaching",
+                deadTitle: "Oh no!", deadMsg: "The baby needs more care. Want to try again?",
+                reviveBtn: "Restart", multi_desc: "Care Together (Online):",
+                actions: {
+                    feed: ["gave apple puree", "prepared a warm bottle", "offered cooked broccoli", "gave an oatmeal cookie", "made pumpkin mash"],
+                    sleep: ["sang a lullaby", "fixed the crib", "turned on white noise", "gave the favorite blanket", "turned off the lights"],
+                    clean: ["gave a bubble bath", "changed the diaper", "cleaned the face", "trimmed the nails", "applied scented powder"],
+                    play: ["played peek-a-boo", "showed a colorful mobile", "rolled a soft ball", "tickled the tummy", "built wooden blocks"],
+                    heal: ["applied ointment", "checked the temperature", "gave a healing hug", "cleaned the nose", "took to the imaginary doctor"],
+                    teach: ["read a book about animals", "taught to say 'Dada'", "taught to say 'Mama'", "showed rainbow colors", "counted the fingers"]
+                }
+            }
+        };
+
+        // Network Logic
+        let peer;
+        let conn;
+
+        function initHost() {
+            peer = new Peer();
+            peer.on('open', (id) => {
+                document.getElementById('hostIdDisplay').innerText = "ID: " + id;
+                document.getElementById('btnHost').style.display = 'none';
+            });
+            peer.on('connection', (c) => {
+                conn = c;
+                setupConn();
+            });
+        }
+
+        function connectToPartner() {
+            const id = document.getElementById('partnerId').value;
+            peer = new Peer();
+            peer.on('open', () => {
+                conn = peer.connect(id);
+                setupConn();
+            });
+        }
+
+        function setupConn() {
+            conn.on('data', (data) => {
+                if(data.type === 'action') {
+                    applyActionEffect(data.action, false);
+                    logAction(data.user + " " + data.msg);
+                }
+                if(data.type === 'sync') {
+                    baby = data.state;
+                    updateUI();
+                }
+            });
+            setInterval(() => {
+                if(conn && conn.open) conn.send({type: 'sync', state: baby});
+            }, 3000);
+        }
+
+        function toggleLang() {
+            lang = lang === 'pt' ? 'en' : 'pt';
+            updateUI();
+        }
+
+        function updateUI() {
+            const t = texts[lang];
+            document.getElementById('title').innerText = t.title;
+            for(let key in t) {
+                if(key.startsWith('l_') || key.startsWith('b_') || key.startsWith('multi_') || key.startsWith('dead') || key === 'reviveBtn') {
+                    const el = document.getElementById(key);
+                    if(el) el.innerText = t[key];
+                }
+            }
+
+            // Bars
+            document.getElementById('bar_hunger').style.width = baby.hunger + "%";
+            document.getElementById('bar_energy').style.width = baby.energy + "%";
+            document.getElementById('bar_hygiene').style.width = baby.hygiene + "%";
+            document.getElementById('bar_happy').style.width = baby.happy + "%";
+            document.getElementById('bar_health').style.width = baby.health + "%";
+            document.getElementById('bar_intel').style.width = baby.intel + "%";
+
+            // Emoji State
+            let emoji = "👶";
+            if(baby.hunger < 30 || baby.energy < 30 || baby.health < 40) emoji = "😢";
+            if(baby.energy < 15) emoji = "😴";
+            if(baby.happy > 80 && baby.hunger > 80) emoji = "😊";
+            if(!baby.alive) emoji = "👼";
+            document.getElementById('babyEmoji').innerText = emoji;
+
+            document.getElementById('gameOver').style.display = baby.alive ? 'none' : 'flex';
+        }
+
+        function handleAction(type) {
+            if(!baby.alive) return;
+            const acts = texts[lang].actions[type];
+            const randomMsg = acts[Math.floor(Math.random() * acts.length)];
+            
+            applyActionEffect(type, true);
+            logAction((lang === 'pt' ? "Você " : "You ") + randomMsg);
+
+            if(conn && conn.open) {
+                conn.send({type: 'action', action: type, msg: randomMsg, user: lang === 'pt' ? "Parceiro(a)" : "Partner"});
+            }
+        }
+
+        function applyActionEffect(type, boost) {
+            const amount = 15;
+            if(type === 'feed') { baby.hunger = Math.min(100, baby.hunger + amount); baby.hygiene -= 5; }
+            if(type === 'sleep') { baby.energy = Math.min(100, baby.energy + 40); baby.hunger -= 10; }
+            if(type === 'clean') { baby.hygiene = Math.min(100, baby.hygiene + 50); baby.happy -= 5; }
+            if(type === 'play') { baby.happy = Math.min(100, baby.happy + 20); baby.energy -= 15; }
+            if(type === 'heal') { baby.health = Math.min(100, baby.health + 30); baby.happy -= 10; }
+            if(type === 'teach') { baby.intel = Math.min(100, baby.intel + 15); baby.energy -= 10; }
+            
+            document.getElementById('babyEmoji').style.transform = "scale(1.2)";
+            setTimeout(() => document.getElementById('babyEmoji').style.transform = "scale(1)", 200);
+            updateUI();
+        }
+
+        function logAction(msg) {
+            const log = document.getElementById('actionLog');
+            log.innerText = msg;
+        }
+
+        function resetGame() {
+            baby = { hunger: 100, energy: 100, hygiene: 100, happy: 100, health: 100, intel: 100, alive: true, age: 0 };
+            updateUI();
+        }
+
+        // Game Loop (Needs decrease over time)
+        setInterval(() => {
+            if(baby.alive) {
+                baby.hunger -= 0.5;
+                baby.energy -= 0.3;
+                baby.hygiene -= 0.4;
+                baby.happy -= 0.5;
+                baby.health -= 0.2;
+                
+                // Low health if other needs are very low
+                if(baby.hunger < 10 || baby.hygiene < 10) baby.health -= 1;
+
+                if(baby.hunger <= 0 || baby.energy <= -20 || baby.health <= 0) {
+                    baby.alive = false;
+                }
+                updateUI();
+            }
+        }, 3000);
+
+        updateUI();
+    </script>
+</body>
+</html>
