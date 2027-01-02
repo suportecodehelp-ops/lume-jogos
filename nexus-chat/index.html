@@ -2319,56 +2319,31 @@
         }).join('');
       }
 
-      // ===== SISTEMA DE TRADUÇÃO (GOOGLE TRANSLATE IGUAL AO WELLD + FALLBACK MYMEMORY) =====
+      // ===== SISTEMA DE TRADUÇÃO (MyMemory API gratuita) =====
       async function translateText(text, sourceLang, targetLang) {
         if (!text || !targetLang || /^https?:\S+$/.test(text.trim())) return text;
-        const key = `${sourceLang || 'auto'}|${targetLang}|${text}`;
-        if (state.translationCache.has(key)) return state.translationCache.get(key);
-
-        // 1) Google Translate (mesmo usado no WellD)
+        if (sourceLang === targetLang) return text;
+        const key = `${sourceLang}|${targetLang}|${text}`;
+        if (state.translationCache.has(key)) {
+          return state.translationCache.get(key);
+        }
         try {
-          const r = await fetch(
-            `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`
-          );
-          if (r.ok) {
-            const j = await r.json();
-            if (Array.isArray(j?.[0])) {
-              const detected = j[2];
-              if (detected === targetLang) {
-                state.translationCache.set(key, text);
-                return text;
-              }
-              const joined = j[0].map((p) => p[0]).join('');
-              if (joined) {
-                state.translationCache.set(key, joined);
-                return joined;
-              }
-            }
+          const sl = sourceLang || (targetLang === 'en' ? 'pt' : 'en');
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(sl + '|' + targetLang)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          const translated = data?.responseData?.translatedText;
+          if (translated && !translated.includes('INVALID LANGUAGE PAIR') && !translated.includes('MYMEMORY WARNING')) {
+            const tmp = document.createElement('textarea');
+            tmp.innerHTML = translated;
+            const clean = tmp.value;
+            state.translationCache.set(key, clean);
+            return clean;
           }
         } catch (err) {
-          console.warn('Google Translate fallback:', err);
+          console.warn('Translation fallback:', err);
         }
-
-        // 2) Fallback MyMemory API
-        try {
-          const sl = sourceLang && sourceLang !== targetLang ? sourceLang : (targetLang === 'en' ? 'pt' : 'en');
-          const res = await fetch(
-            `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(sl + '|' + targetLang)}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const translated = data?.responseData?.translatedText;
-            if (translated && !translated.includes('INVALID LANGUAGE PAIR') && !translated.includes('MYMEMORY WARNING')) {
-              const tmp = document.createElement('textarea');
-              tmp.innerHTML = translated;
-              state.translationCache.set(key, tmp.value);
-              return tmp.value;
-            }
-          }
-        } catch (err) {
-          console.warn('MyMemory fallback:', err);
-        }
-
         return null;
       }
 
